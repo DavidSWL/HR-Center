@@ -53,6 +53,11 @@
                 <select class="f-in" id="mt-division"><option value="">All</option></select>
               </div>
             </div>
+            <div class="field">
+              <label class="f-lab" for="mt-manager">Manager this crew reports to</label>
+              <select class="f-in" id="mt-manager"><option value="">Not specified</option></select>
+              <span class="dim" style="font-size:11px">Needed for this to count toward that manager's tailgate completion, below.</span>
+            </div>
             <div class="frow">
               <div class="field">
                 <label class="f-lab" for="mt-language">Language</label>
@@ -93,6 +98,20 @@
         </div>
       </div>
 
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-h">
+          <h3>Tailgate completion by manager</h3>
+          <span>2 required per month — weeks 1 (days 1–7) and 3 (days 15–21)</span>
+        </div>
+        <div class="tools">
+          <input class="inp" id="completion-month" type="month">
+        </div>
+        <table>
+          <thead><tr><th>Manager</th><th>Week 1</th><th>Week 3</th><th>Status</th></tr></thead>
+          <tbody id="completion-rows"></tbody>
+        </table>
+      </div>
+
       <div class="card">
         <div class="card-h"><h3>Meeting log</h3><span id="log-summary">—</span></div>
         <table>
@@ -109,7 +128,7 @@ import { requireAuth } from './auth.js';
 import { initShell, showToast, formatDate } from './app.js';
 import { db } from './firebaseconfig.js';
 import {
-  collection, doc, getDocs, addDoc, serverTimestamp,
+  collection, doc, getDoc, getDocs, addDoc, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const profile = await requireAuth();
@@ -119,9 +138,11 @@ initShell('safetymeetings', profile);
 document.getElementById('header-date').textContent =
   new Date().toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
 document.getElementById('mt-date').value = new Date().toISOString().slice(0, 10);
+document.getElementById('completion-month').value = new Date().toISOString().slice(0, 7);
 
 let employees = [];
 let meetings = [];
+let managerList = []; // marked in Settings — who tailgate completion tracks
 
 function empById(id) { return employees.find((e) => e.id === id); }
 
@@ -142,6 +163,14 @@ async function loadEmployees() {
   document.getElementById('mt-division').innerHTML = '<option value="">All</option>' + divisions.map((d) => `<option>${d}</option>`).join('');
 }
 
+async function loadManagerList() {
+  const mgrSnap = await getDoc(doc(db, 'settings', 'managers'));
+  const managerIds = new Set(mgrSnap.exists() ? (mgrSnap.data().employee_ids || []) : []);
+  managerList = employees.filter((e) => managerIds.has(e.id)).map((e) => `${e.first_name} ${e.last_name}`).sort();
+  document.getElementById('mt-manager').innerHTML = '<option value="">Not specified</option>' +
+    managerList.map((n) => `<option value="${n}">${n}</option>`).join('');
+}
+
 async function loadMeetings() {
   const snap = await getDocs(collection(db, 'safety_meetings'));
   meetings = snap.docs
@@ -154,6 +183,7 @@ async function loadMeetings() {
 
   render();
   renderCadence();
+  renderCompletion();
 }
 
 function render() {
@@ -162,7 +192,7 @@ function render() {
     <tr>
       <td class="mono">${formatDate(m.date)}</td>
       <td>${m.topic}</td>
-      <td class="dim">${m.presenter}</td>
+      <td class="dim">${m.presenter}${m.manager ? ` <span class="dim" style="font-size:11px">(reports to ${m.manager})</span>` : ''}</td>
       <td class="mono dim">${m.division || 'All'}</td>
       <td class="mono">${(m.attendee_emp_ids || []).length}</td>
       <td>${m.sign_in_sheet ? '<span class="pill ok">On file</span>' : '<span class="pill bad">Missing</span>'}</td>
@@ -214,6 +244,50 @@ function renderCadence() {
   `).join('') : '<div class="card-body dim">No meetings in the last 90 days.</div>';
 }
 
+// Tailgate completion per the safety-bonus scoring doc: 2 per crew each
+// month, one in week 1 (days 1-7) and one in week 3 (days 15-21). Scored
+// per manager, not per division, since that's the unit the bonus plan
+// evaluates -- a meeting only counts here if it was logged against a
+// manager (the "Manager this crew reports to" field on the log form).
+function weekOfMonth(dateStr) {
+  const day = Number(dateStr.slice(8, 10));
+  if (day >= 1 && day <= 7) return 1;
+  if (day >= 15 && day <= 21) return 3;
+  return null;
+}
+
+function renderCompletion() {
+  const month = document.getElementById('completion-month').value; // YYYY-MM
+  const tbody = document.getElementById('completion-rows');
+  if (!month) { tbody.innerHTML = '<tr><td colspan="4" class="dim">Pick a month above.</td></tr>'; return; }
+
+  const inMonth = meetings.filter((m) => m.manager && m.date && m.date.startsWith(month));
+  const week1ByManager = {}, week3ByManager = {};
+  inMonth.forEach((m) => {
+    const wk = weekOfMonth(m.date);
+    if (wk === 1 && !week1ByManager[m.manager]) week1ByManager[m.manager] = m.date;
+    if (wk === 3 && !week3ByManager[m.manager]) week3ByManager[m.manager] = m.date;
+  });
+
+  // Every currently-marked manager, so one who hasn't logged anything
+  // still shows up as missing instead of silently not appearing.
+  tbody.innerHTML = managerList.length ? managerList.map((name) => {
+    const w1 = week1ByManager[name], w3 = week3ByManager[name];
+    const status = w1 && w3 ? '<span class="pill ok">Complete</span>'
+      : (w1 || w3) ? '<span class="pill mid">Partial</span>'
+      : '<span class="pill bad">Missing</span>';
+    return `
+      <tr>
+        <td>${name}</td>
+        <td class="mono">${w1 ? formatDate(w1) : '—'}</td>
+        <td class="mono">${w3 ? formatDate(w3) : '—'}</td>
+        <td>${status}</td>
+      </tr>
+    `;
+  }).join('') : '<tr><td colspan="4" class="dim">No managers marked yet — add them in Settings → Managers.</td></tr>';
+}
+
+document.getElementById('completion-month').addEventListener('change', renderCompletion);
 document.getElementById('coverage-topic').addEventListener('change', renderCoverage);
 
 document.getElementById('meeting-form').addEventListener('submit', async (e) => {
@@ -225,6 +299,7 @@ document.getElementById('meeting-form').addEventListener('submit', async (e) => 
       topic: document.getElementById('mt-topic').value.trim(),
       presenter: document.getElementById('mt-presenter').value.trim(),
       division: document.getElementById('mt-division').value,
+      manager: document.getElementById('mt-manager').value,
       language: document.getElementById('mt-language').value,
       minutes: parseInt(document.getElementById('mt-minutes').value || '0', 10),
       attendee_emp_ids: attendeeIds,
@@ -250,6 +325,7 @@ document.getElementById('meeting-form').addEventListener('submit', async (e) => 
 });
 
 await loadEmployees();
+await loadManagerList();
 await loadMeetings();
 </script>
 </body>
