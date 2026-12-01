@@ -71,6 +71,10 @@
               <label class="f-lab" for="report-emp-select">Employee</label>
               <select class="f-in" id="report-emp-select"><option value="">Choose an employee…</option></select>
             </div>
+            <div class="field" id="report-mgr-field" style="margin:0" hidden>
+              <label class="f-lab" for="report-mgr-select">Manager / supervisor</label>
+              <select class="f-in" id="report-mgr-select"><option value="">All managers</option></select>
+            </div>
           </div>
         </div>
         <div id="report-body"></div>
@@ -223,6 +227,7 @@ document.getElementById('back-btn').addEventListener('click', () => {
 document.getElementById('print-btn').addEventListener('click', () => window.print());
 document.getElementById('apply-range-btn').addEventListener('click', () => renderReport(currentKey));
 document.getElementById('report-emp-select').addEventListener('change', () => renderReport(currentKey));
+document.getElementById('report-mgr-select').addEventListener('change', () => renderReport(currentKey));
 document.getElementById('export-btn').addEventListener('click', () => {
   const csv = lastCsv.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const blob = new Blob([csv], { type: 'text/csv' });
@@ -255,6 +260,23 @@ async function openReport(key) {
         .map((e) => `<option value="${e.id}">${escapeHtml(`${e.first_name} ${e.last_name}`)}${e.status === 'terminated' ? ' (terminated)' : ''}</option>`).join('');
       sel.dataset.populated = '1';
     }
+  }
+
+  const mgrField = document.getElementById('report-mgr-field');
+  mgrField.hidden = key !== 'safety';
+  if (key === 'safety') {
+    await ensureLoaded(['incidents']);
+    const sel = document.getElementById('report-mgr-select');
+    // The incident's own supervisor field is a name typed/auto-filled at
+    // entry time (see safety.html), not a live lookup off the roster --
+    // same denormalize-at-the-event reasoning as division on this same
+    // record, so a reorg since the incident doesn't change who it's
+    // filtered under here.
+    const names = [...new Set(data.incidents.map((i) => i.supervisor).filter(Boolean))].sort();
+    const prevValue = sel.value;
+    sel.innerHTML = '<option value="">All managers</option>' + names
+      .map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+    if (names.includes(prevValue)) sel.value = prevValue;
   }
   document.getElementById('report-body').innerHTML = '<p class="dim">Loading…</p>';
   await renderReport(key);
@@ -856,7 +878,8 @@ async function renderReport(key) {
 
   else if (key === 'safety') {
     await ensureLoaded(['incidents', 'employees']);
-    const incs = data.incidents.filter((i) => inRange(i.date, range));
+    const selectedMgr = document.getElementById('report-mgr-select').value;
+    const incs = data.incidents.filter((i) => inRange(i.date, range) && (!selectedMgr || i.supervisor === selectedMgr));
     const cost = incs.reduce((s, i) => s + Number(i.cost || 0), 0);
     const byType = {};
     incs.forEach((i) => { byType[i.incident_type] = (byType[i.incident_type] || 0) + 1; });
@@ -963,12 +986,61 @@ async function renderReport(key) {
         : '';
     }
 
-    body.innerHTML = statLine(range, `denominator: ${incs.length} incidents in range`) + `
+    // Drill-down: every incident for the selected manager, in date order --
+    // not just the counts above. This is what "pull this data" means for a
+    // specific manager rather than the aggregate rankings everyone sees.
+    let detailHtml = '';
+    let detailCsv = null;
+    if (selectedMgr) {
+      const sorted = incs.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      const detailRows = sorted.map((i) => {
+        const emp = empById(i.emp_id);
+        const who = i.privacy_case ? 'Privacy case' : (emp ? `${emp.first_name} ${emp.last_name}` : (i.emp_id || '—'));
+        const detail = i.incident_type === 'Injury'
+          ? [i.injury_type, i.body_part].filter(Boolean).join(' / ') || '—'
+          : (i.incident_type || '—');
+        const actions = i.corrective_actions || [];
+        const doneCount = actions.filter((a) => a.done).length;
+        const overdueCount = actions.filter((a) => !a.done && a.due && a.due < range.end).length;
+        return { i, who, detail, doneCount, overdueCount, actionsTotal: actions.length };
+      });
+      detailHtml = `
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Every incident — ${escapeHtml(selectedMgr)}</h3><span>${detailRows.length} in range</span></div>
+          <table><thead><tr>
+            <th>Date</th><th>Type</th><th>Employee</th><th>Injury / detail</th>
+            <th style="text-align:right">Recordable</th><th style="text-align:right">Days away</th><th style="text-align:right">Restricted</th>
+            <th>Corrective actions</th><th>Division / dept.</th>
+          </tr></thead><tbody>
+            ${detailRows.map((r) => `
+              <tr>
+                <td class="mono">${formatDate(r.i.date)}</td>
+                <td>${escapeHtml(r.i.incident_type || '—')}${r.i.fatality ? ' <span class="pill bad">Fatality</span>' : ''}</td>
+                <td>${escapeHtml(r.who)}</td>
+                <td>${escapeHtml(r.detail)}</td>
+                <td style="text-align:right">${r.i.recordable ? '<span class="pill bad">Yes</span>' : 'No'}</td>
+                <td class="mono" style="text-align:right">${r.i.days_away || 0}</td>
+                <td class="mono" style="text-align:right">${r.i.restricted_days || 0}</td>
+                <td>${r.actionsTotal ? `${r.doneCount}/${r.actionsTotal} done${r.overdueCount ? ` <span class="pill bad">${r.overdueCount} overdue</span>` : ''}` : '<span class="dim">None</span>'}</td>
+                <td class="dim">${escapeHtml(r.i.division || '—')}${r.i.department ? ` / ${escapeHtml(r.i.department)}` : ''}</td>
+              </tr>
+            `).join('') || '<tr><td colspan="9" class="dim">No incidents in range for this manager.</td></tr>'}
+          </tbody></table>
+        </div>
+      `;
+      detailCsv = [
+        ['Date', 'Type', 'Employee', 'Injury/detail', 'Recordable', 'Days away', 'Restricted days', 'Corrective actions done', 'Corrective actions total', 'Overdue', 'Division', 'Department'],
+        ...detailRows.map((r) => [r.i.date, r.i.incident_type || '', r.who, r.detail, r.i.recordable ? 'Yes' : 'No', r.i.days_away || 0, r.i.restricted_days || 0, r.doneCount, r.actionsTotal, r.overdueCount, r.i.division || '', r.i.department || '']),
+      ];
+    }
+
+    body.innerHTML = statLine(range, `denominator: ${incs.length} incidents in range${selectedMgr ? ` · filtered to ${escapeHtml(selectedMgr)}` : ''}`) + `
       <div class="big">
         <div><div class="v n">${incs.length}</div><div class="k">Total incidents</div></div>
         <div><div class="v hot">$${cost.toLocaleString()}</div><div class="k">Total cost</div></div>
         <div><div class="v n">${incs.filter((i) => i.recordable).length}</div><div class="k">Recordable</div></div>
       </div>
+      ${detailHtml}
       <div class="card" style="margin-bottom:16px">
         <div class="card-h"><h3>By type</h3><span></span></div>
         <table><tbody>${Object.entries(byType).map(([t, c]) => `<tr><td>${t}</td><td class="mono" style="text-align:right">${c}</td></tr>`).join('') || '<tr><td class="dim">None in range.</td></tr>'}</tbody></table>
@@ -977,7 +1049,7 @@ async function renderReport(key) {
       ${worstHtml}
       ${compareHtml}
     `;
-    lastCsv = [['Type', 'Count'], ...Object.entries(byType)];
+    lastCsv = detailCsv || [['Type', 'Count'], ...Object.entries(byType)];
   }
 
   else if (key === 'compliance') {
