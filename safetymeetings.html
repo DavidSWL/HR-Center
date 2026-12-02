@@ -316,12 +316,12 @@ function weekWindowEnd(month, wk) {
   return new Date(y, m - 1, wk === 1 ? 7 : 21, 23, 59, 59);
 }
 
-// A week cell: the date it was held on, or -- if nothing was logged --
-// whether its window has passed yet. Only a passed, empty window counts
-// as actually missed; one still inside this month's window is simply not
-// due, so it doesn't get flagged until it's really overdue.
+// A week cell shows its own status the same way the overall column
+// does -- Completed, Overdue, or Not due yet -- with the date underneath
+// when it's done. Only a passed, empty window counts as actually missed;
+// one still inside this month's window is simply not due yet.
 function weekCellHtml(loggedDate, month, wk) {
-  if (loggedDate) return `<span class="mono">${formatDate(loggedDate)}</span>`;
+  if (loggedDate) return `<span class="pill ok">Completed</span><div class="mono" style="margin-top:3px;font-size:11px">${formatDate(loggedDate)}</div>`;
   const overdue = new Date() > weekWindowEnd(month, wk);
   return overdue ? '<span class="pill bad">Overdue</span>' : '<span class="dim">Not due yet</span>';
 }
