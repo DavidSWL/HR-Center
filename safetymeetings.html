@@ -37,16 +37,18 @@
               <div class="field">
                 <label class="f-lab" for="mt-date">Date</label>
                 <input class="f-in" id="mt-date" type="date" required>
+                <span class="dim" id="topic-window-warning" hidden style="font-size:11px;color:var(--alertTx)">This date isn't in week 1 (days 1–7) or week 3 (days 15–21) — it won't count toward either requirement.</span>
               </div>
               <div class="field">
                 <label class="f-lab" for="mt-topic">Topic</label>
                 <input class="f-in" id="mt-topic" required>
+                <span class="dim" style="font-size:11px">Fills in from the 2027 schedule once date and division are set — still yours to edit.</span>
               </div>
             </div>
             <div class="frow">
               <div class="field">
                 <label class="f-lab" for="mt-presenter">Presenter</label>
-                <input class="f-in" id="mt-presenter" required>
+                <select class="f-in" id="mt-presenter" required><option value="">Select presenter…</option></select>
               </div>
               <div class="field">
                 <label class="f-lab" for="mt-division">Division / crew</label>
@@ -140,9 +142,29 @@ document.getElementById('header-date').textContent =
 document.getElementById('mt-date').value = new Date().toISOString().slice(0, 10);
 document.getElementById('completion-month').value = new Date().toISOString().slice(0, 7);
 
+// The 2027 topic schedule from "2027 Safety Tailgate Topics by Month" --
+// week 1 is the same lesson for every crew; week 3 is specific to the
+// division. Mechanics (†) topics are suggested search terms the doc
+// flagged as still needing confirmation in GotSafety, not final titles.
+const TAILGATE_SCHEDULE = {
+  1: { week1: 'Reporting Work Related Injury and Illness', week3: { Maintenance: 'Step Ladder Safety', Trees: 'Tree Work: Climbing Equipment', Enhancements: 'Digging Bar Safety', Mechanics: 'Hand and Power Tool Safety' } },
+  2: { week1: 'Slips, Trips and Falls', week3: { Maintenance: 'Lawn Mowers: Pushing', Trees: 'Fall Protection: Harness Safety', Enhancements: 'Excavation Safety-Utilities', Mechanics: 'Lockout/Tagout' } },
+  3: { week1: 'Repetitive Motion Injury', week3: { Maintenance: 'Weed Eater Safety', Trees: 'Tree Work: Chainsaw Safety', Enhancements: 'Walk-Behind Trencher Safety', Mechanics: 'Jack and Jack Stand Safety' } },
+  4: { week1: 'Heat Illness Prevention', week3: { Maintenance: 'Pesticide Safety', Trees: 'Electricity: Working Near High-Voltage Power Lines (California)', Enhancements: 'Excavation Safety-Preventing Cave Ins', Mechanics: 'Compressed Air Safety' } },
+  5: { week1: 'Defensive Driving Practices', week3: { Maintenance: 'Rattlesnake Safety', Trees: 'Wasp Safety', Enhancements: 'Rattlesnake Safety', Mechanics: 'Hazard Communication (SDS)' } },
+  6: { week1: 'Heat Illness Prevention: High Heat', week3: { Maintenance: 'Leaf Blower Safety', Trees: 'Bucket Truck Safety', Enhancements: 'Skid Steer Safety', Mechanics: 'Battery Safety' } },
+  7: { week1: 'PPE: Personal Protective Equipment', week3: { Maintenance: 'Hedge Trimmer Safety', Trees: 'Palm Tree: Frond Pruning/Trimming Safety', Enhancements: 'Team Lifting Safety', Mechanics: 'Welding and Cutting Safety' } },
+  8: { week1: 'Workplace Violence Program (California)', week3: { Maintenance: 'Lawn Mowers: Ride On', Trees: 'Wood Chipper Safety', Enhancements: 'Concrete Cut-Off Saw', Mechanics: 'Chemical Handling and Solvents' } },
+  9: { week1: 'Wildfire Prevention', week3: { Maintenance: 'Landscaping: Backpack Sprayer Safety', Trees: 'Tree Work: Aerial Rescue', Enhancements: 'Landscaping Irrigation', Mechanics: 'Fire Safety: Flammable Liquids' } },
+  10: { week1: 'Sexual Harassment in the Workplace', week3: { Maintenance: 'Working Near Busy Streets Safely', Trees: 'Tree Removal', Enhancements: 'Jackhammer Safety', Mechanics: 'Hearing Conservation' } },
+  11: { week1: 'Driving: Dawn and Dusk Driving Safety', week3: { Maintenance: 'Kneeling and Squatting Techniques', Trees: 'Downed Power Lines Safety', Enhancements: 'Traffic Control', Mechanics: 'Safe Lifting of Heavy Parts' } },
+  12: { week1: 'Near Misses and Accidents', week3: { Maintenance: 'Trailer and Tongue Safety', Trees: 'Struck-By Hazards', Enhancements: 'Rock and Mud Slide Safety', Mechanics: 'Eye and Face Protection' } },
+};
+
 let employees = [];
 let meetings = [];
 let managerList = []; // marked in Settings — who tailgate completion tracks
+let managerDivisionByName = {}; // each manager's own division, for auto-filling the crew's division
 
 function empById(id) { return employees.find((e) => e.id === id); }
 
@@ -153,11 +175,7 @@ async function loadEmployees() {
     .filter((e) => e.status !== 'terminated')
     .sort((a, b) => (a.last_name || '').localeCompare(b.last_name || ''));
 
-  document.getElementById('attendance-list').innerHTML = employees.map((e) => `
-    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 0">
-      <input type="checkbox" class="attendee-cb" value="${e.id}"> ${e.first_name} ${e.last_name} <span class="mono dim">${e.division || ''}</span>
-    </label>
-  `).join('');
+  updateAttendanceForDivision();
 
   const divisions = [...new Set(employees.map((e) => e.division).filter(Boolean))].sort();
   document.getElementById('mt-division').innerHTML = '<option value="">All</option>' + divisions.map((d) => `<option>${d}</option>`).join('');
@@ -166,9 +184,44 @@ async function loadEmployees() {
 async function loadManagerList() {
   const mgrSnap = await getDoc(doc(db, 'settings', 'managers'));
   const managerIds = new Set(mgrSnap.exists() ? (mgrSnap.data().employee_ids || []) : []);
-  managerList = employees.filter((e) => managerIds.has(e.id)).map((e) => `${e.first_name} ${e.last_name}`).sort();
+  const managers = employees.filter((e) => managerIds.has(e.id));
+  managerList = managers.map((e) => `${e.first_name} ${e.last_name}`).sort();
+  managerDivisionByName = {};
+  managers.forEach((e) => { managerDivisionByName[`${e.first_name} ${e.last_name}`] = e.division || ''; });
   document.getElementById('mt-manager').innerHTML = '<option value="">Not specified</option>' +
     managerList.map((n) => `<option value="${n}">${n}</option>`).join('');
+  document.getElementById('mt-presenter').innerHTML = '<option value="">Select presenter…</option>' +
+    managerList.map((n) => `<option value="${n}">${n}</option>`).join('');
+}
+
+// Attendance only ever shows the crew in the selected division -- "All"
+// (the default/blank option) falls back to the full roster, same as
+// before this was division-aware, for a company-wide session.
+function updateAttendanceForDivision() {
+  const div = document.getElementById('mt-division').value;
+  const pool = div ? employees.filter((e) => e.division === div) : employees;
+  document.getElementById('attendance-list').innerHTML = pool.length ? pool.map((e) => `
+    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 0">
+      <input type="checkbox" class="attendee-cb" value="${e.id}"> ${e.first_name} ${e.last_name} <span class="mono dim">${e.division || ''}</span>
+    </label>
+  `).join('') : '<p class="dim" style="margin:0;font-size:12px">No active employees in this division.</p>';
+}
+
+// Week 1 is the same topic for everyone; week 3 depends on the division.
+// Outside both windows there's no scheduled topic to pull, and the date
+// itself gets flagged since it won't satisfy either week's requirement.
+function updateAutoTopic() {
+  const dateVal = document.getElementById('mt-date').value;
+  const warning = document.getElementById('topic-window-warning');
+  if (!dateVal) { warning.hidden = true; return; }
+  const wk = weekOfMonth(dateVal);
+  warning.hidden = wk !== null;
+  if (!wk) return;
+  const month = Number(dateVal.slice(5, 7));
+  const division = document.getElementById('mt-division').value;
+  const sched = TAILGATE_SCHEDULE[month];
+  const topic = wk === 1 ? sched.week1 : (sched.week3[division] || '');
+  if (topic) document.getElementById('mt-topic').value = topic;
 }
 
 async function loadMeetings() {
@@ -256,6 +309,23 @@ function weekOfMonth(dateStr) {
   return null;
 }
 
+// The last calendar day of a week window, for deciding whether a still-
+// empty week is simply not due yet or has actually been missed.
+function weekWindowEnd(month, wk) {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y, m - 1, wk === 1 ? 7 : 21, 23, 59, 59);
+}
+
+// A week cell: the date it was held on, or -- if nothing was logged --
+// whether its window has passed yet. Only a passed, empty window counts
+// as actually missed; one still inside this month's window is simply not
+// due, so it doesn't get flagged until it's really overdue.
+function weekCellHtml(loggedDate, month, wk) {
+  if (loggedDate) return `<span class="mono">${formatDate(loggedDate)}</span>`;
+  const overdue = new Date() > weekWindowEnd(month, wk);
+  return overdue ? '<span class="pill bad">Overdue</span>' : '<span class="dim">Not due yet</span>';
+}
+
 function renderCompletion() {
   const month = document.getElementById('completion-month').value; // YYYY-MM
   const tbody = document.getElementById('completion-rows');
@@ -270,17 +340,20 @@ function renderCompletion() {
   });
 
   // Every currently-marked manager, so one who hasn't logged anything
-  // still shows up as missing instead of silently not appearing.
+  // still shows up instead of silently not appearing.
   tbody.innerHTML = managerList.length ? managerList.map((name) => {
     const w1 = week1ByManager[name], w3 = week3ByManager[name];
+    const w1Overdue = !w1 && new Date() > weekWindowEnd(month, 1);
+    const w3Overdue = !w3 && new Date() > weekWindowEnd(month, 3);
     const status = w1 && w3 ? '<span class="pill ok">Complete</span>'
       : (w1 || w3) ? '<span class="pill mid">Partial</span>'
-      : '<span class="pill bad">Missing</span>';
+      : (w1Overdue || w3Overdue) ? '<span class="pill bad">Overdue</span>'
+      : '<span class="dim">Pending</span>';
     return `
       <tr>
         <td>${name}</td>
-        <td class="mono">${w1 ? formatDate(w1) : '—'}</td>
-        <td class="mono">${w3 ? formatDate(w3) : '—'}</td>
+        <td>${weekCellHtml(w1, month, 1)}</td>
+        <td>${weekCellHtml(w3, month, 3)}</td>
         <td>${status}</td>
       </tr>
     `;
@@ -289,6 +362,27 @@ function renderCompletion() {
 
 document.getElementById('completion-month').addEventListener('change', renderCompletion);
 document.getElementById('coverage-topic').addEventListener('change', renderCoverage);
+
+// Presenter is picked from the same marked-manager list as the "reports
+// to" field below -- selecting one assumes they're also that crew's
+// manager (the normal case) and fills both the division and that field
+// in one step. Either can still be changed by hand afterward, for the
+// cases where someone presents on a different manager's behalf.
+document.getElementById('mt-presenter').addEventListener('change', (e) => {
+  const name = e.target.value;
+  if (name) {
+    const div = managerDivisionByName[name];
+    if (div) document.getElementById('mt-division').value = div;
+    document.getElementById('mt-manager').value = name;
+  }
+  updateAttendanceForDivision();
+  updateAutoTopic();
+});
+document.getElementById('mt-division').addEventListener('change', () => {
+  updateAttendanceForDivision();
+  updateAutoTopic();
+});
+document.getElementById('mt-date').addEventListener('change', updateAutoTopic);
 
 document.getElementById('meeting-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -315,7 +409,8 @@ document.getElementById('meeting-form').addEventListener('submit', async (e) => 
     });
     document.getElementById('meeting-form').reset();
     document.getElementById('mt-date').value = new Date().toISOString().slice(0, 10);
-    document.querySelectorAll('.attendee-cb').forEach((cb) => { cb.checked = false; });
+    document.getElementById('topic-window-warning').hidden = true;
+    updateAttendanceForDivision();
     showToast('Meeting logged.');
     await loadMeetings();
   } catch (err) {
