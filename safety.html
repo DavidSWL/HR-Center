@@ -250,6 +250,7 @@
         <button type="button" class="gh" id="view-report-btn">View formatted report</button>
         <button type="button" class="gh" id="get-signature-btn">Get signature</button>
         <button type="button" class="gh" id="add-interview-btn">Add interview notes</button>
+        <button type="button" class="gh" id="start-review-btn">Start Review &amp; Comparison</button>
         <button type="button" class="gh" id="start-retraining-btn">Start retraining record</button>
         <button type="button" class="gh" id="void-btn" style="color:var(--alertTx)">Mark as entered in error</button>
         <button type="button" class="gh" id="cancel-btn">Cancel</button>
@@ -343,6 +344,7 @@ let employees = [];
 let staff = [];
 let incidents = [];
 let interviewCountByIncident = {};
+let reviewStatusByIncident = {};
 
 const ROOT_CAUSE_TAG_LABELS = [
   ['training_gap', 'Training gap'], ['procedure_unclear', 'Procedure unclear or missing'],
@@ -359,6 +361,18 @@ async function loadInterviewCounts() {
   snap.docs.forEach((d) => {
     const incId = d.data().incident_id;
     if (incId) interviewCountByIncident[incId] = (interviewCountByIncident[incId] || 0) + 1;
+  });
+}
+
+// Same reasoning as interview counts above — the Incident Review &
+// Comparison status is generated in docgen.html, so it's read back here
+// live rather than duplicated onto the incident record itself.
+async function loadReviewStatuses() {
+  const snap = await getDocs(collection(db, 'incident_reviews'));
+  reviewStatusByIncident = {};
+  snap.docs.forEach((d) => {
+    const incId = d.data().incident_id;
+    if (incId) reviewStatusByIncident[incId] = d.data().status;
   });
 }
 
@@ -479,6 +493,7 @@ async function loadIncidents() {
     .filter((i) => !i.voided) // entered-in-error records stay in Firestore for audit, just out of view here
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   await loadInterviewCounts();
+  await loadReviewStatuses();
   renderReport();
   render();
 }
@@ -891,6 +906,7 @@ function renderIncidentReportHtml(inc) {
       <div class="form-grid c2">
         <div class="form-cell"><b>Was It Preventable?</b>${{ yes: 'Yes', partly: 'Partly', no: 'No' }[inc.preventable] || '—'}</div>
         <div class="form-cell"><b>Interview Notes On File</b>${interviewCountByIncident[inc.id] ? `Yes (${interviewCountByIncident[inc.id]})` : 'Not yet'}</div>
+        <div class="form-cell"><b>Review &amp; Comparison</b>${{ vp_responded: 'VP responded', pending_vp: 'Awaiting VP' }[reviewStatusByIncident[inc.id]] || 'Not started'}</div>
       </div>
       <div class="form-section">Score Items</div>
       <div class="form-grid c2">
@@ -999,6 +1015,10 @@ document.getElementById('get-signature-btn').addEventListener('click', () => {
 document.getElementById('add-interview-btn').addEventListener('click', () => {
   if (!editingIncidentId) return;
   window.location.href = `docgen.html?open=incidentinterview&incident=${editingIncidentId}`;
+});
+document.getElementById('start-review-btn').addEventListener('click', () => {
+  if (!editingIncidentId) return;
+  window.location.href = `docgen.html?open=incidentreview&incident=${editingIncidentId}`;
 });
 document.getElementById('start-retraining-btn').addEventListener('click', () => {
   if (!editingIncidentId) return;
