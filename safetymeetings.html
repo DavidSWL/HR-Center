@@ -114,6 +114,23 @@
         </table>
       </div>
 
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-h">
+          <h3>Tailgate completion — full year</h3>
+          <span>This is what an annual bonus score is based on, not any one month</span>
+        </div>
+        <div class="tools">
+          <select class="inp" id="completion-year"></select>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr id="year-head"></tr></thead>
+            <tbody id="year-grid-rows"></tbody>
+          </table>
+        </div>
+        <div class="legend">Each month needs both week 1 and week 3 on file to count — a green check means both happened on time that month; a red mark means at least one was missing.</div>
+      </div>
+
       <div class="card">
         <div class="card-h"><h3>Meeting log</h3><span id="log-summary">—</span></div>
         <table>
@@ -237,6 +254,8 @@ async function loadMeetings() {
   render();
   renderCadence();
   renderCompletion();
+  populateCompletionYears();
+  renderYearGrid();
 }
 
 function render() {
@@ -360,7 +379,54 @@ function renderCompletion() {
   }).join('') : '<tr><td colspan="4" class="dim">No managers marked yet — add them in Settings → Managers.</td></tr>';
 }
 
+const MONTH_LABELS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+
+// Whether a manager's crew held BOTH required tailgates in one month --
+// the same rule renderCompletion() uses per month, just checked for
+// every month in a year instead of the one the picker above shows.
+function monthIsComplete(name, monthStr) {
+  const inMonth = meetings.filter((m) => m.manager === name && m.date && m.date.startsWith(monthStr));
+  let w1 = false, w3 = false;
+  inMonth.forEach((m) => {
+    const wk = weekOfMonth(m.date);
+    if (wk === 1) w1 = true;
+    if (wk === 3) w3 = true;
+  });
+  return w1 && w3;
+}
+
+function populateCompletionYears() {
+  const sel = document.getElementById('completion-year');
+  const years = new Set([new Date().getFullYear()]);
+  meetings.forEach((m) => { if (m.date) years.add(Number(m.date.slice(0, 4))); });
+  const sorted = [...years].sort((a, b) => b - a);
+  const prev = sel.value;
+  sel.innerHTML = sorted.map((y) => `<option value="${y}">${y}</option>`).join('');
+  sel.value = sorted.includes(Number(prev)) ? prev : String(new Date().getFullYear());
+}
+
+// A full year, all managers at once -- an annual bonus is judged on the
+// whole year, not whichever single month the picker above happens to
+// show, so this is the view that actually feeds that score.
+function renderYearGrid() {
+  const year = document.getElementById('completion-year').value;
+  document.getElementById('year-head').innerHTML = '<th>Manager</th>' +
+    MONTH_LABELS.map((l, i) => `<th style="text-align:center" title="${year}-${String(i + 1).padStart(2, '0')}">${l}</th>`).join('') +
+    '<th style="text-align:right">Months complete</th>';
+  document.getElementById('year-grid-rows').innerHTML = managerList.length ? managerList.map((name) => {
+    const cells = MONTH_LABELS.map((_, i) => {
+      const monthStr = `${year}-${String(i + 1).padStart(2, '0')}`;
+      return monthIsComplete(name, monthStr)
+        ? '<td style="text-align:center"><span class="pill ok">✓</span></td>'
+        : '<td style="text-align:center"><span class="pill bad">✗</span></td>';
+    }).join('');
+    const complete = MONTH_LABELS.filter((_, i) => monthIsComplete(name, `${year}-${String(i + 1).padStart(2, '0')}`)).length;
+    return `<tr><td>${name}</td>${cells}<td class="mono" style="text-align:right">${complete}/12</td></tr>`;
+  }).join('') : '<tr><td colspan="14" class="dim">No managers marked yet — add them in Settings → Managers.</td></tr>';
+}
+
 document.getElementById('completion-month').addEventListener('change', renderCompletion);
+document.getElementById('completion-year').addEventListener('change', renderYearGrid);
 document.getElementById('coverage-topic').addEventListener('change', renderCoverage);
 
 // Presenter is picked from the same marked-manager list as the "reports
