@@ -5152,6 +5152,7 @@ function renderIncidentReview() {
         `Linked to the ${formatDate(inc.date)} ${inc.incident_type} incident${emp ? ' — ' + emp.first_name + ' ' + emp.last_name : ''}.`;
       if (!pendingReviewDocId) {
         document.getElementById('rv-what-happened').value = inc.what_happened || '';
+        document.getElementById('rv-cause').value = inc.root_cause || '';
         document.getElementById('rv-preventable').value = inc.preventable || '';
         document.getElementById('rv-right-way').value = inc.correct_way || '';
       }
@@ -5284,26 +5285,34 @@ async function generateIncidentReviewPdf() {
   const f = readIncidentReviewForm();
   if (!f.whatHappened) { showToast("Describe what happened first.", 'error'); return; }
   try {
-    let empName = '';
+    let empName = '', incidentDivision = '', incidentDate = f.date;
     if (linkedIncidentId) {
       const incSnap = await getDoc(doc(db, 'incidents', linkedIncidentId));
       if (incSnap.exists()) {
-        const emp = employees.find((e) => e.id === incSnap.data().emp_id) || allEmployeesEver.find((e) => e.id === incSnap.data().emp_id);
+        const incData = incSnap.data();
+        const emp = employees.find((e) => e.id === incData.emp_id) || allEmployeesEver.find((e) => e.id === incData.emp_id);
         empName = emp ? `${emp.first_name} ${emp.last_name}` : '';
+        incidentDivision = incData.division || '';
+        incidentDate = incData.date || f.date;
       }
     }
     const bytes = await buildIncidentReviewPdf(f, empName);
     const blob = new Blob([bytes], { type: 'application/pdf' });
     const url = URL.createObjectURL(blob);
+    // Auto-named from the incident itself -- employee, division, date --
+    // so it's identifiable at a glance in a downloads folder or inbox,
+    // not just "incident review (3).pdf".
+    const safe = (s) => (s || 'Unknown').replace(/[\\/:*?"<>|]/g, '-');
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Incident Review - ${empName || 'Unknown'} - ${f.date}.pdf`;
+    a.download = `Incident Review - ${safe(empName)} - ${safe(incidentDivision)} - ${incidentDate}.pdf`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
 
     const ref = pendingReviewDocId ? doc(db, 'incident_reviews', pendingReviewDocId) : doc(collection(db, 'incident_reviews'));
     await setDoc(ref, {
-      incident_id: f.incidentId, emp_name: empName, review_date: f.date,
+      incident_id: f.incidentId, emp_name: empName, division: incidentDivision,
+      incident_date: incidentDate, review_date: f.date,
       manager_id: f.managerId, manager_name: f.managerName,
       what_happened: f.whatHappened, cause: f.cause, preventable: f.preventable,
       right_way: f.rightWay, trained_before: f.trainedBefore,
@@ -5340,9 +5349,12 @@ async function saveVpResponse() {
     const reviewSnap = await getDoc(doc(db, 'incident_reviews', pendingReviewDocId));
     const rd = reviewSnap.data();
     if (deadline && rd.manager_id) {
+      // The VP's own comments ride along on the task -- this is what HR
+      // reviews with the manager, not just a bare "retrain them" note.
       await addDoc(collection(db, 'tasks'), {
         assigned_to: rd.manager_id, due_date: deadline,
-        instructions: `Retrain ${rd.emp_name || 'employee'} per the VP's review${rd.what_happened ? ' — ' + rd.what_happened.slice(0, 80) : ''}`,
+        instructions: `Retrain ${rd.emp_name || 'employee'} per the VP's review${rd.what_happened ? ' — ' + rd.what_happened.slice(0, 80) : ''}.`
+          + (comments ? ` VP's comments: ${comments}` : ''),
         recurring: 'none', status: 'open', linked_doc_id: pendingReviewDocId, linked_doc_type: 'incident_review',
         entered_by: profile.uid, entered_at: serverTimestamp(),
       });
