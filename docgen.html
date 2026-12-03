@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <style>
 .print-only { display:none; }
 @media print {
@@ -230,6 +231,7 @@ const GENERATORS = [
   { key: 'refusal', title: 'Medical Treatment Refusal', desc: 'Matches the SWL acknowledgment form — English or Spanish, saves to Documents', category: 'Safety' },
   { key: 'incidentreport', title: 'Incident Report', desc: 'Log a new incident and its review/corrective action plan — matches SWL Form 7.3 and SWL-INC-2, signed by manager, HR manager, VP, and employee', category: 'Safety' },
   { key: 'incidentinterview', title: 'Incident Interview Notes', desc: 'One per person interviewed about an incident — matches SWL-INC-1, English or Spanish, signed by both parties', category: 'Safety' },
+  { key: 'incidentreview', title: 'Incident Review & Comparison', desc: 'What happened vs. the right way, prior training, and your corrective plan — generates a fillable PDF for the VP\'s comments and retraining deadline', category: 'Safety' },
   { key: 'retraining', title: 'Retraining Record', desc: 'Session summary, sign-in sheet, and the 30-day follow-up check — matches SWL-INC-3, English or Spanish', category: 'Safety' },
   { key: 'osha300a', title: 'OSHA 300A Annual Summary', desc: 'Totals computed from recordable incidents for the year — post Feb 1–Apr 30', category: 'Safety' },
 
@@ -396,6 +398,7 @@ function openGenerator(key, opts = {}) {
   linkedIncidentId = opts.incidentId || null;
   pendingInterviewDocId = null;
   pendingRetrainingDocId = null;
+  pendingReviewDocId = null;
   sheetRerender = null;
   document.getElementById('menu-view').hidden = true;
   document.getElementById('gen-view').hidden = false;
@@ -424,6 +427,7 @@ function renderCurrent() {
   if (currentKey === 'mealwaiver2') renderMealWaiver2(lang);
   if (currentKey === 'incidentreport') renderIncidentReport();
   if (currentKey === 'incidentinterview') renderIncidentInterview(lang);
+  if (currentKey === 'incidentreview') renderIncidentReview();
   if (currentKey === 'retraining') renderRetraining(lang);
   if (currentKey === 'osha300a') renderOsha300a();
   if (currentKey === 'employeefile') renderEmployeeFile();
@@ -4028,6 +4032,7 @@ let linkedIncidentId = null;
 // of creating a duplicate.
 let pendingInterviewDocId = null;
 let pendingRetrainingDocId = null;
+let pendingReviewDocId = null;
 
 const ROOT_CAUSE_TAGS = [
   { key: 'training_gap', en: 'Training gap', es: 'Falta de capacitación' },
@@ -4134,11 +4139,12 @@ function renderIncidentReport() {
           <div class="field" id="ir-repeat-dates-field" hidden style="margin-top:4px"><label class="f-lab">If yes, prior date(s)</label><input class="f-in" id="ir-repeat-dates" placeholder="e.g. Mar 2026, Jul 2026"></div>
         </div>
 
-        <div class="field">
+        <div class="field" id="ir-corrective-field" hidden>
           <label class="f-lab">Corrective actions</label>
           <div id="ir-corrective-rows"></div>
           <button class="gh" id="ir-add-corrective-btn" type="button" style="margin-top:4px">+ Add corrective action</button>
         </div>
+        <p class="dim no-print" id="ir-corrective-hint" style="margin:-6px 0 12px;font-size:12px">A corrective action only applies to a preventable incident — mark "Was it preventable?" Yes to add one.</p>
 
         <div class="field"><label class="f-lab">Follow-up: discussed with staff involved — who</label><input class="f-in" id="ir-discussed-staff-who"></div>
         <div class="field"><label class="f-lab">Follow-up: other — describe</label><input class="f-in" id="ir-other-detail"></div>
@@ -4175,6 +4181,19 @@ function renderIncidentReport() {
   });
   document.getElementById('ir-vp-decision').addEventListener('change', (e) => {
     document.getElementById('ir-vp-method-field').hidden = e.target.value !== 'suggests_different';
+  });
+  // A corrective action is a response to something preventable going
+  // wrong -- an injury that wasn't preventable (or isn't assessed yet)
+  // doesn't get one. Switching away from "Yes" clears any rows so a
+  // stray corrective action can't survive a changed assessment.
+  document.getElementById('ir-preventable').addEventListener('change', (e) => {
+    const isPreventable = e.target.value === 'yes';
+    document.getElementById('ir-corrective-field').hidden = !isPreventable;
+    document.getElementById('ir-corrective-hint').hidden = isPreventable;
+    if (!isPreventable) {
+      document.getElementById('ir-corrective-rows').innerHTML = '';
+      document.getElementById('ir-corrective-rows').appendChild(correctiveRowEl());
+    }
   });
   document.getElementById('ir-corrective-rows').appendChild(correctiveRowEl());
   document.getElementById('ir-add-corrective-btn').addEventListener('click', () => {
@@ -4271,14 +4290,25 @@ async function renderInterviewAndRetrainingLinks() {
     box.innerHTML = 'Save this incident first to add Interview Notes or start a Retraining Record.';
     return;
   }
-  const snap = await getDocs(query(collection(db, 'incident_interviews'), where('incident_id', '==', pendingSigDocId)));
+  const [snap, reviewSnap] = await Promise.all([
+    getDocs(query(collection(db, 'incident_interviews'), where('incident_id', '==', pendingSigDocId))),
+    getDocs(query(collection(db, 'incident_reviews'), where('incident_id', '==', pendingSigDocId))),
+  ]);
+  const review = reviewSnap.docs[0];
+  const reviewLabel = !review ? 'Review: not started' : review.data().status === 'vp_responded' ? 'Review: VP responded' : 'Review: awaiting VP';
   box.innerHTML = `
     <span class="pill${snap.empty ? ' mid' : ''}">${snap.empty ? 'Interview notes: not yet' : `Interview notes: ${snap.size} on file`}</span>
     <button class="gh no-print" type="button" id="ir-add-interview-btn" style="margin-left:8px">Add interview notes</button>
+    <span class="pill${review ? (review.data().status === 'vp_responded' ? ' ok' : ' mid') : ' mid'}" style="margin-left:8px">${reviewLabel}</span>
+    <button class="gh no-print" type="button" id="ir-start-review-btn" style="margin-left:8px">${review ? 'Open review' : 'Start Review & Comparison'}</button>
     <button class="gh no-print" type="button" id="ir-start-retraining-btn" style="margin-left:8px">Start retraining record</button>
   `;
   document.getElementById('ir-add-interview-btn').addEventListener('click', () => {
     openGenerator('incidentinterview', { incidentId: pendingSigDocId });
+  });
+  document.getElementById('ir-start-review-btn').addEventListener('click', () => {
+    openGenerator('incidentreview', { incidentId: pendingSigDocId });
+    if (review) loadIncidentReview(review.id);
   });
   document.getElementById('ir-start-retraining-btn').addEventListener('click', () => {
     openGenerator('retraining', { incidentId: pendingSigDocId });
@@ -4323,6 +4353,8 @@ async function restoreIncidentReportDraft(f) {
   document.getElementById('ir-repeat-incident').checked = !!f.repeatIncident;
   document.getElementById('ir-repeat-dates-field').hidden = !f.repeatIncident;
   document.getElementById('ir-repeat-dates').value = f.repeatIncidentDates || '';
+  document.getElementById('ir-corrective-field').hidden = f.preventable !== 'yes';
+  document.getElementById('ir-corrective-hint').hidden = f.preventable === 'yes';
   const rowsBox = document.getElementById('ir-corrective-rows');
   rowsBox.innerHTML = '';
   (f.correctiveActions && f.correctiveActions.length ? f.correctiveActions : [{}]).forEach((row) => rowsBox.appendChild(correctiveRowEl(row)));
@@ -4392,7 +4424,10 @@ function readIncidentReportForm() {
     atFaultAccident: document.getElementById('ir-at-fault-accident').checked,
     repeatIncident: document.getElementById('ir-repeat-incident').checked,
     repeatIncidentDates: document.getElementById('ir-repeat-incident').checked ? document.getElementById('ir-repeat-dates').value.trim() : '',
-    correctiveActions: collectCorrectiveRows(),
+    // Enforced here too, not just by hiding the field -- a corrective
+    // action never gets saved against anything but a preventable
+    // incident, however the form got into that state.
+    correctiveActions: document.getElementById('ir-preventable').value === 'yes' ? collectCorrectiveRows() : [],
     discussedStaffWho: document.getElementById('ir-discussed-staff-who').value.trim(),
     otherDetail: document.getElementById('ir-other-detail').value.trim(),
     comments: document.getElementById('ir-comments').value.trim(),
@@ -5056,6 +5091,297 @@ async function saveIncidentInterview(f) {
   } finally {
     saveBtn.disabled = false;
   }
+}
+
+// ---- Incident Review & Comparison -- the HR/manager walkthrough of
+// what happened vs. the right way to do the task, FK'd to an incident.
+// Everything HR and the manager fill in is typed into the app and baked
+// into the PDF as plain text; only the VP's section is a real fillable
+// PDF field, since she has no login here -- she fills it in a PDF
+// viewer and sends it back, and whoever has it types her response into
+// the form below, which is what actually creates the retraining task.
+function renderIncidentReview() {
+  document.getElementById('gen-body').innerHTML = `
+    <div class="card no-print" style="margin-bottom:16px">
+      <div class="card-body">
+        <div id="rv-linked-incident" class="dim" style="font-size:12.5px;margin-bottom:8px"></div>
+        <div class="frow">
+          <div class="field"><label class="f-lab">Date of review</label><input class="f-in" id="rv-date" type="date"></div>
+          <div class="field"><label class="f-lab">Reviewed with (manager)</label>
+            <select class="f-in" id="rv-manager"><option value="">Select a manager…</option></select>
+          </div>
+        </div>
+        <div class="field"><label class="f-lab">What happened</label><textarea class="f-in" id="rv-what-happened" rows="3" style="resize:vertical"></textarea></div>
+        <div class="field"><label class="f-lab">What caused it</label><textarea class="f-in" id="rv-cause" rows="2" style="resize:vertical"></textarea></div>
+        <div class="field"><label class="f-lab">Was it preventable?</label>
+          <select class="f-in" id="rv-preventable"><option value="">—</option><option value="yes">Yes</option><option value="partly">Partly</option><option value="no">No</option></select>
+        </div>
+        <div class="field"><label class="f-lab">Is there a better way — what's the right way to do this task?</label><textarea class="f-in" id="rv-right-way" rows="3" style="resize:vertical"></textarea></div>
+        <div class="field"><label class="f-lab">Had the employee been trained on that better way before this happened?</label>
+          <select class="f-in" id="rv-trained-before"><option value="">—</option><option value="yes">Yes</option><option value="no">No</option></select>
+        </div>
+        <div class="field"><label class="f-lab">Your plan to address this</label><textarea class="f-in" id="rv-plan" rows="2" style="resize:vertical"></textarea></div>
+        <div class="field"><label class="f-lab">How this gets corrected and prevented from happening again</label><textarea class="f-in" id="rv-corrective-summary" rows="2" style="resize:vertical"></textarea></div>
+        <button class="gh solid" id="rv-generate-btn" type="button">Generate PDF for VP</button>
+        <div class="dim" id="rv-generated-note" style="margin-top:8px;font-size:12px"></div>
+      </div>
+    </div>
+    <div class="card no-print" id="rv-vp-card" hidden style="margin-bottom:16px">
+      <div class="card-h"><h3>VP's response</h3><span>Once she sends the filled-in PDF back</span></div>
+      <div class="card-body">
+        <div class="frow">
+          <div class="field"><label class="f-lab">VP name</label><input class="f-in" id="rv-vp-name"></div>
+          <div class="field"><label class="f-lab">Date she responded</label><input class="f-in" id="rv-vp-response-date" type="date"></div>
+        </div>
+        <div class="field"><label class="f-lab">Her comments / suggestions</label><textarea class="f-in" id="rv-vp-comments" rows="3" style="resize:vertical"></textarea></div>
+        <div class="field"><label class="f-lab">Retraining deadline she set</label><input class="f-in" id="rv-vp-deadline" type="date"></div>
+        <button class="gh solid" id="rv-save-vp-btn" type="button">Save VP response</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('rv-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('rv-manager').innerHTML = '<option value="">Select a manager…</option>' +
+    employees.filter((e) => managerIds.has(e.id)).map((e) => `<option value="${e.id}">${escapeHtml(`${e.first_name} ${e.last_name}`)}</option>`).join('');
+
+  if (linkedIncidentId) {
+    getDoc(doc(db, 'incidents', linkedIncidentId)).then((snap) => {
+      if (!snap.exists()) return;
+      const inc = snap.data();
+      const emp = employees.find((e) => e.id === inc.emp_id) || allEmployeesEver.find((e) => e.id === inc.emp_id);
+      document.getElementById('rv-linked-incident').textContent =
+        `Linked to the ${formatDate(inc.date)} ${inc.incident_type} incident${emp ? ' — ' + emp.first_name + ' ' + emp.last_name : ''}.`;
+      if (!pendingReviewDocId) {
+        document.getElementById('rv-what-happened').value = inc.what_happened || '';
+        document.getElementById('rv-preventable').value = inc.preventable || '';
+        document.getElementById('rv-right-way').value = inc.correct_way || '';
+      }
+    });
+  } else {
+    document.getElementById('rv-linked-incident').textContent = 'Not linked to a saved incident — open this from an Incident Report to link it.';
+  }
+
+  document.getElementById('rv-generate-btn').addEventListener('click', () => generateIncidentReviewPdf());
+  document.getElementById('rv-save-vp-btn').addEventListener('click', () => saveVpResponse());
+}
+
+function readIncidentReviewForm() {
+  const mgrId = document.getElementById('rv-manager').value;
+  const mgr = employees.find((e) => e.id === mgrId);
+  return {
+    incidentId: linkedIncidentId,
+    date: document.getElementById('rv-date').value,
+    managerId: mgrId,
+    managerName: mgr ? `${mgr.first_name} ${mgr.last_name}` : '',
+    whatHappened: document.getElementById('rv-what-happened').value.trim(),
+    cause: document.getElementById('rv-cause').value.trim(),
+    preventable: document.getElementById('rv-preventable').value,
+    rightWay: document.getElementById('rv-right-way').value.trim(),
+    trainedBefore: document.getElementById('rv-trained-before').value,
+    plan: document.getElementById('rv-plan').value.trim(),
+    correctiveSummary: document.getElementById('rv-corrective-summary').value.trim(),
+  };
+}
+
+// Drawn, static content for everything HR/the manager typed in; the VP's
+// section is the one part built with real AcroForm fields (pdf-lib),
+// since she fills this one in outside the app.
+async function buildIncidentReviewPdf(f, empName) {
+  const { PDFDocument, StandardFonts, rgb } = PDFLib;
+  const pdf = await PDFDocument.create();
+  const form = pdf.getForm();
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const reg = await pdf.embedFont(StandardFonts.Helvetica);
+  const logoBytes = new Uint8Array(await (await fetch(LOGO_DATA_URL)).arrayBuffer());
+  const logoImg = await pdf.embedPng(logoBytes);
+  const logoH = 34;
+  const logoDims = logoImg.scale(logoH / logoImg.height);
+  const M = 50, PW = 612, PH = 792, BOTTOM = 56;
+  const maroon = rgb(0.478, 0.122, 0.169);
+  const dark = rgb(0.24, 0.24, 0.24);
+
+  let page = pdf.addPage([PW, PH]);
+  let y = PH - 50;
+
+  function text(str, x, yy, opts = {}) {
+    page.drawText(str || '', { x, y: yy, size: opts.size || 10, font: opts.font || reg, color: opts.color || rgb(0.07, 0.07, 0.07) });
+  }
+  function wrap(str, x, yy, maxWidth, size, font) {
+    const words = (str || '—').split(' ');
+    let line = '', cy = yy;
+    for (const w of words) {
+      const test = line ? line + ' ' + w : w;
+      if (font.widthOfTextAtSize(test, size) > maxWidth) { text(line, x, cy, { size, font }); cy -= size + 4; line = w; }
+      else line = test;
+    }
+    if (line) { text(line, x, cy, { size, font }); cy -= size + 4; }
+    return cy;
+  }
+  function ensureSpace(h) {
+    if (y - h < BOTTOM) { page = pdf.addPage([PW, PH]); y = PH - 50; }
+  }
+  function sectionHeader(label) {
+    ensureSpace(30);
+    page.drawRectangle({ x: M, y: y - 18, width: PW - 2 * M, height: 18, color: dark });
+    text(label, M + 6, y - 13, { size: 9, font: bold, color: rgb(1, 1, 1) });
+    y -= 27;
+  }
+  function qa(question, answer, size = 9.5) {
+    ensureSpace(40);
+    text(question, M, y, { size, font: bold });
+    y -= size + 5;
+    y = wrap(answer || '—', M, y, PW - 2 * M, size, reg);
+    y -= 8;
+  }
+
+  page.drawImage(logoImg, { x: M, y: y - logoH + 6, width: logoDims.width, height: logoH });
+  y -= logoH + 12;
+  text('Incident Review & Comparison', M, y, { size: 16, font: bold, color: maroon });
+  y -= 14;
+  text('What happened, how it compares to the right way, and the plan to prevent it recurring', M, y, { size: 8.5, color: rgb(0.4, 0.4, 0.4) });
+  y -= 20;
+
+  sectionHeader('REVIEW');
+  text(`Employee: ${empName || '—'}`, M, y, { size: 9.5, font: bold }); y -= 13;
+  text(`Reviewed with: ${f.managerName || '—'}`, M, y, { size: 9.5 }); y -= 13;
+  text(`Date of review: ${f.date ? formatDate(f.date) : '—'}`, M, y, { size: 9.5 }); y -= 18;
+
+  qa('What happened', f.whatHappened);
+  qa('What caused it', f.cause);
+  qa('Was it preventable?', { yes: 'Yes', partly: 'Partly', no: 'No' }[f.preventable] || 'Not yet assessed');
+
+  sectionHeader('COMPARISON — WHAT HAPPENED vs. THE RIGHT WAY');
+  qa("Is there a better way — the right way to do this task", f.rightWay);
+  qa('Had the employee been trained on that better way before this happened?', { yes: 'Yes', no: 'No' }[f.trainedBefore] || 'Not noted');
+
+  sectionHeader('CORRECTIVE PLAN');
+  qa('Plan to address this', f.plan);
+  qa('How this gets corrected and prevented from happening again', f.correctiveSummary);
+
+  sectionHeader('VP OF OPERATIONS — TO BE COMPLETED BY THE VP');
+  text('Comments / suggestions', M, y, { size: 9.5, font: bold }); y -= 13;
+  const vpCommentsField = form.createTextField('vp_comments');
+  vpCommentsField.enableMultiline();
+  vpCommentsField.addToPage(page, { x: M, y: y - 60, width: PW - 2 * M, height: 60, borderWidth: 0.6 });
+  y -= 72;
+
+  ensureSpace(50);
+  const halfW = (PW - 2 * M - 20) / 2;
+  text('Retraining deadline', M, y, { size: 9.5, font: bold });
+  const vpDeadlineField = form.createTextField('vp_retraining_deadline');
+  vpDeadlineField.addToPage(page, { x: M, y: y - 20, width: halfW, height: 16, borderWidth: 0.6 });
+  text('VP name', M + halfW + 20, y, { size: 9.5, font: bold });
+  const vpNameField = form.createTextField('vp_name');
+  vpNameField.addToPage(page, { x: M + halfW + 20, y: y - 20, width: halfW, height: 16, borderWidth: 0.6 });
+  y -= 36;
+  text('Date', M, y, { size: 9.5, font: bold });
+  const vpDateField = form.createTextField('vp_response_date');
+  vpDateField.addToPage(page, { x: M, y: y - 20, width: halfW, height: 16, borderWidth: 0.6 });
+
+  return pdf.save();
+}
+
+async function generateIncidentReviewPdf() {
+  const f = readIncidentReviewForm();
+  if (!f.whatHappened) { showToast("Describe what happened first.", 'error'); return; }
+  try {
+    let empName = '';
+    if (linkedIncidentId) {
+      const incSnap = await getDoc(doc(db, 'incidents', linkedIncidentId));
+      if (incSnap.exists()) {
+        const emp = employees.find((e) => e.id === incSnap.data().emp_id) || allEmployeesEver.find((e) => e.id === incSnap.data().emp_id);
+        empName = emp ? `${emp.first_name} ${emp.last_name}` : '';
+      }
+    }
+    const bytes = await buildIncidentReviewPdf(f, empName);
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Incident Review - ${empName || 'Unknown'} - ${f.date}.pdf`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+    const ref = pendingReviewDocId ? doc(db, 'incident_reviews', pendingReviewDocId) : doc(collection(db, 'incident_reviews'));
+    await setDoc(ref, {
+      incident_id: f.incidentId, emp_name: empName, review_date: f.date,
+      manager_id: f.managerId, manager_name: f.managerName,
+      what_happened: f.whatHappened, cause: f.cause, preventable: f.preventable,
+      right_way: f.rightWay, trained_before: f.trainedBefore,
+      plan: f.plan, corrective_summary: f.correctiveSummary,
+      status: 'pending_vp',
+      entered_by: profile.uid, entered_at: serverTimestamp(),
+    }, pendingReviewDocId ? { merge: true } : undefined);
+    pendingReviewDocId = ref.id;
+    await addDoc(collection(db, 'activity'), {
+      module: 'documents', item: `Incident Review & Comparison generated — ${empName || 'Unknown'}`,
+      entered_by: profile.uid, entered_at: serverTimestamp(),
+    });
+    document.getElementById('rv-vp-card').hidden = false;
+    document.getElementById('rv-generated-note').textContent = "PDF downloaded and saved. Send it to the VP — once she sends it back, enter her response below.";
+    showToast('Review saved. PDF ready to send to the VP.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save — ' + err.message, 'error');
+  }
+}
+
+async function saveVpResponse() {
+  if (!pendingReviewDocId) { showToast('Generate and save the review first.', 'error'); return; }
+  const comments = document.getElementById('rv-vp-comments').value.trim();
+  const deadline = document.getElementById('rv-vp-deadline').value;
+  const vpName = document.getElementById('rv-vp-name').value.trim();
+  const responseDate = document.getElementById('rv-vp-response-date').value;
+  try {
+    await setDoc(doc(db, 'incident_reviews', pendingReviewDocId), {
+      status: 'vp_responded', vp_comments: comments, vp_name: vpName,
+      vp_response_date: responseDate, vp_retraining_deadline: deadline,
+      vp_response_entered_by: profile.uid, vp_response_entered_at: serverTimestamp(),
+    }, { merge: true });
+    const reviewSnap = await getDoc(doc(db, 'incident_reviews', pendingReviewDocId));
+    const rd = reviewSnap.data();
+    if (deadline && rd.manager_id) {
+      await addDoc(collection(db, 'tasks'), {
+        assigned_to: rd.manager_id, due_date: deadline,
+        instructions: `Retrain ${rd.emp_name || 'employee'} per the VP's review${rd.what_happened ? ' — ' + rd.what_happened.slice(0, 80) : ''}`,
+        recurring: 'none', status: 'open', linked_doc_id: pendingReviewDocId, linked_doc_type: 'incident_review',
+        entered_by: profile.uid, entered_at: serverTimestamp(),
+      });
+    }
+    await addDoc(collection(db, 'activity'), {
+      module: 'documents', item: `VP response recorded on Incident Review — ${rd.emp_name || 'Unknown'}`,
+      entered_by: profile.uid, entered_at: serverTimestamp(),
+    });
+    showToast(deadline && rd.manager_id ? 'VP response saved. Retraining task created for the manager.' : 'VP response saved.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save — ' + err.message, 'error');
+  }
+}
+
+// Reopens a saved Incident Review, same pattern as loadIncidentInterview.
+async function loadIncidentReview(id) {
+  const snap = await getDoc(doc(db, 'incident_reviews', id));
+  if (!snap.exists()) { showToast('That review could not be found.', 'error'); return; }
+  const d = snap.data();
+  linkedIncidentId = d.incident_id || null;
+  pendingReviewDocId = id;
+  document.getElementById('rv-date').value = d.review_date || '';
+  document.getElementById('rv-manager').value = d.manager_id || '';
+  document.getElementById('rv-what-happened').value = d.what_happened || '';
+  document.getElementById('rv-cause').value = d.cause || '';
+  document.getElementById('rv-preventable').value = d.preventable || '';
+  document.getElementById('rv-right-way').value = d.right_way || '';
+  document.getElementById('rv-trained-before').value = d.trained_before || '';
+  document.getElementById('rv-plan').value = d.plan || '';
+  document.getElementById('rv-corrective-summary').value = d.corrective_summary || '';
+  document.getElementById('rv-vp-card').hidden = false;
+  document.getElementById('rv-vp-name').value = d.vp_name || '';
+  document.getElementById('rv-vp-response-date').value = d.vp_response_date || '';
+  document.getElementById('rv-vp-comments').value = d.vp_comments || '';
+  document.getElementById('rv-vp-deadline').value = d.vp_retraining_deadline || '';
+  document.getElementById('rv-generated-note').textContent = d.status === 'vp_responded'
+    ? "VP response already on file — editing and saving below will update it."
+    : "PDF previously generated. Re-generate if you need another copy, or enter the VP's response below.";
 }
 
 // ---- Retraining Record (SWL-INC-3) -- session summary, a photographed
@@ -6713,6 +7039,8 @@ async function populateIncidentReportForm(d) {
   document.getElementById('ir-repeat-incident').checked = !!d.repeat_incident;
   document.getElementById('ir-repeat-dates-field').hidden = !d.repeat_incident;
   document.getElementById('ir-repeat-dates').value = d.repeat_incident_dates || '';
+  document.getElementById('ir-corrective-field').hidden = d.preventable !== 'yes';
+  document.getElementById('ir-corrective-hint').hidden = d.preventable === 'yes';
   const rowsBox = document.getElementById('ir-corrective-rows');
   rowsBox.innerHTML = '';
   (d.corrective_actions && d.corrective_actions.length ? d.corrective_actions : [{}]).forEach((row) => rowsBox.appendChild(correctiveRowEl({ action: row.action, ownerId: row.owner_id, due: row.due, done: row.done, taskCreated: row.task_created })));
@@ -7717,7 +8045,7 @@ const requestedDeductionId = new URLSearchParams(window.location.search).get('de
 const requestedSheetId = new URLSearchParams(window.location.search).get('sheet');
 const SIGNABLE_DOC_TYPES = ['timecard', 'mealpenalty', 'mileage', 'refusal', 'mealwaiver2', 'offer', 'pip', 'review', 'termination', 'incidentreport', 'changenotice'];
 if (requestedOpen && GENERATORS.some((g) => g.key === requestedOpen)) {
-  const linkOpts = (requestedOpen === 'incidentinterview' || requestedOpen === 'retraining') && requestedIncidentId
+  const linkOpts = (requestedOpen === 'incidentinterview' || requestedOpen === 'retraining' || requestedOpen === 'incidentreview') && requestedIncidentId
     ? { incidentId: requestedIncidentId } : {};
   openGenerator(requestedOpen, linkOpts);
   if (requestedDocId && SIGNABLE_DOC_TYPES.includes(requestedOpen)) {
@@ -7726,6 +8054,8 @@ if (requestedOpen && GENERATORS.some((g) => g.key === requestedOpen)) {
     await loadIncidentForRefusal(requestedIncidentId);
   } else if (requestedOpen === 'incidentinterview' && requestedDocId) {
     await loadIncidentInterview(requestedDocId);
+  } else if (requestedOpen === 'incidentreview' && requestedDocId) {
+    await loadIncidentReview(requestedDocId);
   } else if (requestedOpen === 'retraining' && requestedDocId) {
     await loadRetraining(requestedDocId);
   } else if (requestedOpen === 'tolldeduction' && requestedDeductionId) {

@@ -37,21 +37,28 @@
               <div class="field">
                 <label class="f-lab" for="mt-date">Date</label>
                 <input class="f-in" id="mt-date" type="date" required>
+                <span class="dim" id="topic-window-warning" hidden style="font-size:11px;color:var(--alertTx)">This date isn't in week 1 (days 1–7) or week 3 (days 15–21) — it won't count toward either requirement.</span>
               </div>
               <div class="field">
                 <label class="f-lab" for="mt-topic">Topic</label>
                 <input class="f-in" id="mt-topic" required>
+                <span class="dim" style="font-size:11px">Fills in from the 2027 schedule once date and division are set — still yours to edit.</span>
               </div>
             </div>
             <div class="frow">
               <div class="field">
                 <label class="f-lab" for="mt-presenter">Presenter</label>
-                <input class="f-in" id="mt-presenter" required>
+                <select class="f-in" id="mt-presenter" required><option value="">Select presenter…</option></select>
               </div>
               <div class="field">
                 <label class="f-lab" for="mt-division">Division / crew</label>
                 <select class="f-in" id="mt-division"><option value="">All</option></select>
               </div>
+            </div>
+            <div class="field">
+              <label class="f-lab" for="mt-manager">Manager this crew reports to</label>
+              <select class="f-in" id="mt-manager"><option value="">Not specified</option></select>
+              <span class="dim" style="font-size:11px">Needed for this to count toward that manager's tailgate completion, below.</span>
             </div>
             <div class="frow">
               <div class="field">
@@ -93,6 +100,37 @@
         </div>
       </div>
 
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-h">
+          <h3>Tailgate completion by manager</h3>
+          <span>2 required per month — weeks 1 (days 1–7) and 3 (days 15–21)</span>
+        </div>
+        <div class="tools">
+          <input class="inp" id="completion-month" type="month">
+        </div>
+        <table>
+          <thead><tr><th>Manager</th><th>Week 1</th><th>Week 3</th><th>Status</th></tr></thead>
+          <tbody id="completion-rows"></tbody>
+        </table>
+      </div>
+
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-h">
+          <h3>Tailgate completion — full year</h3>
+          <span>This is what an annual bonus score is based on, not any one month</span>
+        </div>
+        <div class="tools">
+          <select class="inp" id="completion-year"></select>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr id="year-head"></tr></thead>
+            <tbody id="year-grid-rows"></tbody>
+          </table>
+        </div>
+        <div class="legend">Each month needs both week 1 and week 3 on file to count — a green check means both happened on time that month; a red mark means at least one was missing.</div>
+      </div>
+
       <div class="card">
         <div class="card-h"><h3>Meeting log</h3><span id="log-summary">—</span></div>
         <table>
@@ -109,7 +147,7 @@ import { requireAuth } from './auth.js';
 import { initShell, showToast, formatDate } from './app.js';
 import { db } from './firebaseconfig.js';
 import {
-  collection, doc, getDocs, addDoc, serverTimestamp,
+  collection, doc, getDoc, getDocs, addDoc, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const profile = await requireAuth();
@@ -119,9 +157,31 @@ initShell('safetymeetings', profile);
 document.getElementById('header-date').textContent =
   new Date().toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
 document.getElementById('mt-date').value = new Date().toISOString().slice(0, 10);
+document.getElementById('completion-month').value = new Date().toISOString().slice(0, 7);
+
+// The 2027 topic schedule from "2027 Safety Tailgate Topics by Month" --
+// week 1 is the same lesson for every crew; week 3 is specific to the
+// division. Mechanics (†) topics are suggested search terms the doc
+// flagged as still needing confirmation in GotSafety, not final titles.
+const TAILGATE_SCHEDULE = {
+  1: { week1: 'Reporting Work Related Injury and Illness', week3: { Maintenance: 'Step Ladder Safety', Trees: 'Tree Work: Climbing Equipment', Enhancements: 'Digging Bar Safety', Mechanics: 'Hand and Power Tool Safety' } },
+  2: { week1: 'Slips, Trips and Falls', week3: { Maintenance: 'Lawn Mowers: Pushing', Trees: 'Fall Protection: Harness Safety', Enhancements: 'Excavation Safety-Utilities', Mechanics: 'Lockout/Tagout' } },
+  3: { week1: 'Repetitive Motion Injury', week3: { Maintenance: 'Weed Eater Safety', Trees: 'Tree Work: Chainsaw Safety', Enhancements: 'Walk-Behind Trencher Safety', Mechanics: 'Jack and Jack Stand Safety' } },
+  4: { week1: 'Heat Illness Prevention', week3: { Maintenance: 'Pesticide Safety', Trees: 'Electricity: Working Near High-Voltage Power Lines (California)', Enhancements: 'Excavation Safety-Preventing Cave Ins', Mechanics: 'Compressed Air Safety' } },
+  5: { week1: 'Defensive Driving Practices', week3: { Maintenance: 'Rattlesnake Safety', Trees: 'Wasp Safety', Enhancements: 'Rattlesnake Safety', Mechanics: 'Hazard Communication (SDS)' } },
+  6: { week1: 'Heat Illness Prevention: High Heat', week3: { Maintenance: 'Leaf Blower Safety', Trees: 'Bucket Truck Safety', Enhancements: 'Skid Steer Safety', Mechanics: 'Battery Safety' } },
+  7: { week1: 'PPE: Personal Protective Equipment', week3: { Maintenance: 'Hedge Trimmer Safety', Trees: 'Palm Tree: Frond Pruning/Trimming Safety', Enhancements: 'Team Lifting Safety', Mechanics: 'Welding and Cutting Safety' } },
+  8: { week1: 'Workplace Violence Program (California)', week3: { Maintenance: 'Lawn Mowers: Ride On', Trees: 'Wood Chipper Safety', Enhancements: 'Concrete Cut-Off Saw', Mechanics: 'Chemical Handling and Solvents' } },
+  9: { week1: 'Wildfire Prevention', week3: { Maintenance: 'Landscaping: Backpack Sprayer Safety', Trees: 'Tree Work: Aerial Rescue', Enhancements: 'Landscaping Irrigation', Mechanics: 'Fire Safety: Flammable Liquids' } },
+  10: { week1: 'Sexual Harassment in the Workplace', week3: { Maintenance: 'Working Near Busy Streets Safely', Trees: 'Tree Removal', Enhancements: 'Jackhammer Safety', Mechanics: 'Hearing Conservation' } },
+  11: { week1: 'Driving: Dawn and Dusk Driving Safety', week3: { Maintenance: 'Kneeling and Squatting Techniques', Trees: 'Downed Power Lines Safety', Enhancements: 'Traffic Control', Mechanics: 'Safe Lifting of Heavy Parts' } },
+  12: { week1: 'Near Misses and Accidents', week3: { Maintenance: 'Trailer and Tongue Safety', Trees: 'Struck-By Hazards', Enhancements: 'Rock and Mud Slide Safety', Mechanics: 'Eye and Face Protection' } },
+};
 
 let employees = [];
 let meetings = [];
+let managerList = []; // marked in Settings — who tailgate completion tracks
+let managerDivisionByName = {}; // each manager's own division, for auto-filling the crew's division
 
 function empById(id) { return employees.find((e) => e.id === id); }
 
@@ -132,14 +192,53 @@ async function loadEmployees() {
     .filter((e) => e.status !== 'terminated')
     .sort((a, b) => (a.last_name || '').localeCompare(b.last_name || ''));
 
-  document.getElementById('attendance-list').innerHTML = employees.map((e) => `
-    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 0">
-      <input type="checkbox" class="attendee-cb" value="${e.id}"> ${e.first_name} ${e.last_name} <span class="mono dim">${e.division || ''}</span>
-    </label>
-  `).join('');
+  updateAttendanceForDivision();
 
   const divisions = [...new Set(employees.map((e) => e.division).filter(Boolean))].sort();
   document.getElementById('mt-division').innerHTML = '<option value="">All</option>' + divisions.map((d) => `<option>${d}</option>`).join('');
+}
+
+async function loadManagerList() {
+  const mgrSnap = await getDoc(doc(db, 'settings', 'managers'));
+  const managerIds = new Set(mgrSnap.exists() ? (mgrSnap.data().employee_ids || []) : []);
+  const managers = employees.filter((e) => managerIds.has(e.id));
+  managerList = managers.map((e) => `${e.first_name} ${e.last_name}`).sort();
+  managerDivisionByName = {};
+  managers.forEach((e) => { managerDivisionByName[`${e.first_name} ${e.last_name}`] = e.division || ''; });
+  document.getElementById('mt-manager').innerHTML = '<option value="">Not specified</option>' +
+    managerList.map((n) => `<option value="${n}">${n}</option>`).join('');
+  document.getElementById('mt-presenter').innerHTML = '<option value="">Select presenter…</option>' +
+    managerList.map((n) => `<option value="${n}">${n}</option>`).join('');
+}
+
+// Attendance only ever shows the crew in the selected division -- "All"
+// (the default/blank option) falls back to the full roster, same as
+// before this was division-aware, for a company-wide session.
+function updateAttendanceForDivision() {
+  const div = document.getElementById('mt-division').value;
+  const pool = div ? employees.filter((e) => e.division === div) : employees;
+  document.getElementById('attendance-list').innerHTML = pool.length ? pool.map((e) => `
+    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 0">
+      <input type="checkbox" class="attendee-cb" value="${e.id}"> ${e.first_name} ${e.last_name} <span class="mono dim">${e.division || ''}</span>
+    </label>
+  `).join('') : '<p class="dim" style="margin:0;font-size:12px">No active employees in this division.</p>';
+}
+
+// Week 1 is the same topic for everyone; week 3 depends on the division.
+// Outside both windows there's no scheduled topic to pull, and the date
+// itself gets flagged since it won't satisfy either week's requirement.
+function updateAutoTopic() {
+  const dateVal = document.getElementById('mt-date').value;
+  const warning = document.getElementById('topic-window-warning');
+  if (!dateVal) { warning.hidden = true; return; }
+  const wk = weekOfMonth(dateVal);
+  warning.hidden = wk !== null;
+  if (!wk) return;
+  const month = Number(dateVal.slice(5, 7));
+  const division = document.getElementById('mt-division').value;
+  const sched = TAILGATE_SCHEDULE[month];
+  const topic = wk === 1 ? sched.week1 : (sched.week3[division] || '');
+  if (topic) document.getElementById('mt-topic').value = topic;
 }
 
 async function loadMeetings() {
@@ -154,6 +253,9 @@ async function loadMeetings() {
 
   render();
   renderCadence();
+  renderCompletion();
+  populateCompletionYears();
+  renderYearGrid();
 }
 
 function render() {
@@ -162,7 +264,7 @@ function render() {
     <tr>
       <td class="mono">${formatDate(m.date)}</td>
       <td>${m.topic}</td>
-      <td class="dim">${m.presenter}</td>
+      <td class="dim">${m.presenter}${m.manager ? ` <span class="dim" style="font-size:11px">(reports to ${m.manager})</span>` : ''}</td>
       <td class="mono dim">${m.division || 'All'}</td>
       <td class="mono">${(m.attendee_emp_ids || []).length}</td>
       <td>${m.sign_in_sheet ? '<span class="pill ok">On file</span>' : '<span class="pill bad">Missing</span>'}</td>
@@ -214,7 +316,139 @@ function renderCadence() {
   `).join('') : '<div class="card-body dim">No meetings in the last 90 days.</div>';
 }
 
+// Tailgate completion per the safety-bonus scoring doc: 2 per crew each
+// month, one in week 1 (days 1-7) and one in week 3 (days 15-21). Scored
+// per manager, not per division, since that's the unit the bonus plan
+// evaluates -- a meeting only counts here if it was logged against a
+// manager (the "Manager this crew reports to" field on the log form).
+function weekOfMonth(dateStr) {
+  const day = Number(dateStr.slice(8, 10));
+  if (day >= 1 && day <= 7) return 1;
+  if (day >= 15 && day <= 21) return 3;
+  return null;
+}
+
+// The last calendar day of a week window, for deciding whether a still-
+// empty week is simply not due yet or has actually been missed.
+function weekWindowEnd(month, wk) {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y, m - 1, wk === 1 ? 7 : 21, 23, 59, 59);
+}
+
+// A week cell shows its own status the same way the overall column
+// does -- Completed, Overdue, or Not due yet -- with the date underneath
+// when it's done. Only a passed, empty window counts as actually missed;
+// one still inside this month's window is simply not due yet.
+function weekCellHtml(loggedDate, month, wk) {
+  if (loggedDate) return `<span class="pill ok">Completed</span><div class="mono" style="margin-top:3px;font-size:11px">${formatDate(loggedDate)}</div>`;
+  const overdue = new Date() > weekWindowEnd(month, wk);
+  return overdue ? '<span class="pill bad">Overdue</span>' : '<span class="dim">Not due yet</span>';
+}
+
+function renderCompletion() {
+  const month = document.getElementById('completion-month').value; // YYYY-MM
+  const tbody = document.getElementById('completion-rows');
+  if (!month) { tbody.innerHTML = '<tr><td colspan="4" class="dim">Pick a month above.</td></tr>'; return; }
+
+  const inMonth = meetings.filter((m) => m.manager && m.date && m.date.startsWith(month));
+  const week1ByManager = {}, week3ByManager = {};
+  inMonth.forEach((m) => {
+    const wk = weekOfMonth(m.date);
+    if (wk === 1 && !week1ByManager[m.manager]) week1ByManager[m.manager] = m.date;
+    if (wk === 3 && !week3ByManager[m.manager]) week3ByManager[m.manager] = m.date;
+  });
+
+  // Every currently-marked manager, so one who hasn't logged anything
+  // still shows up instead of silently not appearing.
+  tbody.innerHTML = managerList.length ? managerList.map((name) => {
+    const w1 = week1ByManager[name], w3 = week3ByManager[name];
+    const w1Overdue = !w1 && new Date() > weekWindowEnd(month, 1);
+    const w3Overdue = !w3 && new Date() > weekWindowEnd(month, 3);
+    const status = w1 && w3 ? '<span class="pill ok">Complete</span>'
+      : (w1 || w3) ? '<span class="pill mid">Partial</span>'
+      : (w1Overdue || w3Overdue) ? '<span class="pill bad">Overdue</span>'
+      : '<span class="dim">Pending</span>';
+    return `
+      <tr>
+        <td>${name}</td>
+        <td>${weekCellHtml(w1, month, 1)}</td>
+        <td>${weekCellHtml(w3, month, 3)}</td>
+        <td>${status}</td>
+      </tr>
+    `;
+  }).join('') : '<tr><td colspan="4" class="dim">No managers marked yet — add them in Settings → Managers.</td></tr>';
+}
+
+const MONTH_LABELS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+
+// Whether a manager's crew held BOTH required tailgates in one month --
+// the same rule renderCompletion() uses per month, just checked for
+// every month in a year instead of the one the picker above shows.
+function monthIsComplete(name, monthStr) {
+  const inMonth = meetings.filter((m) => m.manager === name && m.date && m.date.startsWith(monthStr));
+  let w1 = false, w3 = false;
+  inMonth.forEach((m) => {
+    const wk = weekOfMonth(m.date);
+    if (wk === 1) w1 = true;
+    if (wk === 3) w3 = true;
+  });
+  return w1 && w3;
+}
+
+function populateCompletionYears() {
+  const sel = document.getElementById('completion-year');
+  const years = new Set([new Date().getFullYear()]);
+  meetings.forEach((m) => { if (m.date) years.add(Number(m.date.slice(0, 4))); });
+  const sorted = [...years].sort((a, b) => b - a);
+  const prev = sel.value;
+  sel.innerHTML = sorted.map((y) => `<option value="${y}">${y}</option>`).join('');
+  sel.value = sorted.includes(Number(prev)) ? prev : String(new Date().getFullYear());
+}
+
+// A full year, all managers at once -- an annual bonus is judged on the
+// whole year, not whichever single month the picker above happens to
+// show, so this is the view that actually feeds that score.
+function renderYearGrid() {
+  const year = document.getElementById('completion-year').value;
+  document.getElementById('year-head').innerHTML = '<th>Manager</th>' +
+    MONTH_LABELS.map((l, i) => `<th style="text-align:center" title="${year}-${String(i + 1).padStart(2, '0')}">${l}</th>`).join('') +
+    '<th style="text-align:right">Months complete</th>';
+  document.getElementById('year-grid-rows').innerHTML = managerList.length ? managerList.map((name) => {
+    const cells = MONTH_LABELS.map((_, i) => {
+      const monthStr = `${year}-${String(i + 1).padStart(2, '0')}`;
+      return monthIsComplete(name, monthStr)
+        ? '<td style="text-align:center"><span class="pill ok">✓</span></td>'
+        : '<td style="text-align:center"><span class="pill bad">✗</span></td>';
+    }).join('');
+    const complete = MONTH_LABELS.filter((_, i) => monthIsComplete(name, `${year}-${String(i + 1).padStart(2, '0')}`)).length;
+    return `<tr><td>${name}</td>${cells}<td class="mono" style="text-align:right">${complete}/12</td></tr>`;
+  }).join('') : '<tr><td colspan="14" class="dim">No managers marked yet — add them in Settings → Managers.</td></tr>';
+}
+
+document.getElementById('completion-month').addEventListener('change', renderCompletion);
+document.getElementById('completion-year').addEventListener('change', renderYearGrid);
 document.getElementById('coverage-topic').addEventListener('change', renderCoverage);
+
+// Presenter is picked from the same marked-manager list as the "reports
+// to" field below -- selecting one assumes they're also that crew's
+// manager (the normal case) and fills both the division and that field
+// in one step. Either can still be changed by hand afterward, for the
+// cases where someone presents on a different manager's behalf.
+document.getElementById('mt-presenter').addEventListener('change', (e) => {
+  const name = e.target.value;
+  if (name) {
+    const div = managerDivisionByName[name];
+    if (div) document.getElementById('mt-division').value = div;
+    document.getElementById('mt-manager').value = name;
+  }
+  updateAttendanceForDivision();
+  updateAutoTopic();
+});
+document.getElementById('mt-division').addEventListener('change', () => {
+  updateAttendanceForDivision();
+  updateAutoTopic();
+});
+document.getElementById('mt-date').addEventListener('change', updateAutoTopic);
 
 document.getElementById('meeting-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -225,6 +459,7 @@ document.getElementById('meeting-form').addEventListener('submit', async (e) => 
       topic: document.getElementById('mt-topic').value.trim(),
       presenter: document.getElementById('mt-presenter').value.trim(),
       division: document.getElementById('mt-division').value,
+      manager: document.getElementById('mt-manager').value,
       language: document.getElementById('mt-language').value,
       minutes: parseInt(document.getElementById('mt-minutes').value || '0', 10),
       attendee_emp_ids: attendeeIds,
@@ -240,7 +475,8 @@ document.getElementById('meeting-form').addEventListener('submit', async (e) => 
     });
     document.getElementById('meeting-form').reset();
     document.getElementById('mt-date').value = new Date().toISOString().slice(0, 10);
-    document.querySelectorAll('.attendee-cb').forEach((cb) => { cb.checked = false; });
+    document.getElementById('topic-window-warning').hidden = true;
+    updateAttendanceForDivision();
     showToast('Meeting logged.');
     await loadMeetings();
   } catch (err) {
@@ -250,6 +486,7 @@ document.getElementById('meeting-form').addEventListener('submit', async (e) => 
 });
 
 await loadEmployees();
+await loadManagerList();
 await loadMeetings();
 </script>
 </body>
