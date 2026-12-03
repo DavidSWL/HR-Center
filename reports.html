@@ -877,7 +877,7 @@ async function renderReport(key) {
   }
 
   else if (key === 'safety') {
-    await ensureLoaded(['incidents', 'employees']);
+    await ensureLoaded(['incidents', 'employees', 'safety_meetings']);
     const selectedMgr = document.getElementById('report-mgr-select').value;
     const incs = data.incidents.filter((i) => inRange(i.date, range) && (!selectedMgr || i.supervisor === selectedMgr));
     const cost = incs.reduce((s, i) => s + Number(i.cost || 0), 0);
@@ -1034,6 +1034,123 @@ async function renderReport(key) {
       ];
     }
 
+    // Severity detail, corrective-action follow-through, and the
+    // prevention scorecard are all specific to one manager -- same as
+    // the drill-down above, these only render once one is picked.
+    let severityHtml = '', actionsHtml = '', scorecardHtml = '', resultsHtml = '';
+    if (selectedMgr) {
+      const TREATMENT_LEVEL_LABELS = { first_aid: 'First aid only', clinic: 'Clinic visit', er: 'ER visit', hospitalization: 'Hospitalization', refused: 'Treatment refused' };
+      const injuries = incs.filter((i) => i.incident_type === 'Injury');
+      const byTreatment = {};
+      injuries.forEach((i) => { if (i.treatment_level) byTreatment[i.treatment_level] = (byTreatment[i.treatment_level] || 0) + 1; });
+      const daysAwayTotal = incs.reduce((s, i) => s + Number(i.days_away || 0), 0);
+      const restrictedTotal = incs.reduce((s, i) => s + Number(i.restricted_days || 0), 0);
+      const fatalities = incs.filter((i) => i.fatality).length;
+      severityHtml = `
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Severity detail</h3><span>${injuries.length} injuries in range</span></div>
+          <div class="two">
+            <table><tbody>
+              ${Object.keys(TREATMENT_LEVEL_LABELS).map((k) => `<tr><td>${TREATMENT_LEVEL_LABELS[k]}</td><td class="mono" style="text-align:right">${byTreatment[k] || 0}</td></tr>`).join('')}
+            </tbody></table>
+            <table><tbody>
+              <tr><td>Days away from work</td><td class="mono" style="text-align:right">${daysAwayTotal}</td></tr>
+              <tr><td>Restricted-duty days</td><td class="mono" style="text-align:right">${restrictedTotal}</td></tr>
+              <tr><td>Fatalities</td><td class="mono" style="text-align:right">${fatalities}</td></tr>
+            </tbody></table>
+          </div>
+        </div>
+      `;
+
+      const allActions = incs.flatMap((i) => (i.corrective_actions || []).map((a) => ({ ...a })));
+      const overdueActions = allActions.filter((a) => !a.done && a.due && a.due < range.end);
+      actionsHtml = `
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Corrective action follow-through</h3><span>${allActions.length} assigned · ${allActions.filter((a) => a.done).length} done · ${overdueActions.length} overdue</span></div>
+          <table><thead><tr><th>Action</th><th>Owner</th><th>Due</th><th style="text-align:right">Days overdue</th></tr></thead><tbody>
+            ${overdueActions.map((a) => `
+              <tr>
+                <td>${escapeHtml(a.action || '')}</td>
+                <td class="dim">${escapeHtml(a.owner_id || '')}</td>
+                <td class="mono">${formatDate(a.due)}</td>
+                <td class="mono" style="text-align:right"><span class="pill bad">${Math.max(0, Math.round((new Date(range.end) - new Date(a.due)) / 86400000))}</span></td>
+              </tr>
+            `).join('') || '<tr><td colspan="4" class="dim">Nothing overdue in range.</td></tr>'}
+          </tbody></table>
+        </div>
+      `;
+
+      // Tailgate completion -- a month only counts if both week 1 and
+      // week 3 were logged against this manager, same rule as the
+      // full-year view on Safety meetings. Scored for the calendar
+      // year the report's end date falls in.
+      const tgYear = range.end ? range.end.slice(0, 4) : String(new Date().getFullYear());
+      const weekOfMonthLocal = (dateStr) => {
+        const day = Number(dateStr.slice(8, 10));
+        if (day >= 1 && day <= 7) return 1;
+        if (day >= 15 && day <= 21) return 3;
+        return null;
+      };
+      let monthsComplete = 0;
+      for (let m = 1; m <= 12; m++) {
+        const monthStr = `${tgYear}-${String(m).padStart(2, '0')}`;
+        let w1 = false, w3 = false;
+        data.safety_meetings.filter((mt) => mt.manager === selectedMgr && mt.date && mt.date.startsWith(monthStr)).forEach((mt) => {
+          const wk = weekOfMonthLocal(mt.date);
+          if (wk === 1) w1 = true;
+          if (wk === 3) w3 = true;
+        });
+        if (w1 && w3) monthsComplete++;
+      }
+      const tailgatePts = Math.round((15 * monthsComplete / 12) * 10) / 10;
+      const totalActions = allActions.length;
+      const notOverdueCount = totalActions - overdueActions.length;
+      const fixesPts = totalActions ? Math.round((10 * notOverdueCount / totalActions) * 10) / 10 : null;
+      const prevMeasures = [
+        { label: 'Tailgate completion', points: 15, value: `${monthsComplete}/12 months complete — ${tailgatePts} pts`, ok: monthsComplete === 12 },
+        { label: 'Hazard & near-miss reporting', points: 10, pending: true },
+        { label: 'Fixes closed within 14 days', points: 10, value: totalActions ? `${notOverdueCount}/${totalActions} — ${fixesPts} pts` : null, ok: totalActions ? notOverdueCount === totalActions : null, pending: !totalActions },
+        { label: 'Incident follow-up (review/retrain package)', points: 10, pending: true },
+        { label: 'Random field audits (HR/Safety)', points: 15, pending: true },
+      ];
+      const subtotal = tailgatePts + (fixesPts || 0);
+      const subtotalPossible = 15 + (totalActions ? 10 : 0);
+      const reservedPending = prevMeasures.filter((m) => m.pending).reduce((s, m) => s + m.points, 0);
+      scorecardHtml = `
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Prevention scorecard — ${tgYear}</h3><span>60 of the plan's 100 points — the part that counts in 2027</span></div>
+          <table><thead><tr><th>Measure</th><th style="text-align:right">Points</th><th>${escapeHtml(selectedMgr)}</th><th>Status</th></tr></thead><tbody>
+            ${prevMeasures.map((m) => `
+              <tr>
+                <td>${m.label}</td>
+                <td class="mono" style="text-align:right">${m.points}</td>
+                <td class="mono">${m.value || '—'}</td>
+                <td>${m.pending ? '<span class="pill mid">Pending</span>' : m.ok ? '<span class="pill ok">Full points</span>' : '<span class="pill bad">Short</span>'}</td>
+              </tr>
+            `).join('')}
+          </tbody></table>
+          <div class="legend">
+            <span>Computed so far: ${subtotal} of ${subtotalPossible} trackable points. ${reservedPending} points (hazard/near-miss reporting, incident follow-up, random field audits) aren't scoreable yet — not a final 2027 score.</span>
+          </div>
+        </div>
+      `;
+
+      const vehicleCount = incs.filter((i) => i.incident_type === 'Vehicle accident').length;
+      const propertyCount = incs.filter((i) => i.incident_type === 'Company property damage' || i.incident_type === 'Client property damage').length;
+      const severityIndex = injuries.reduce((s, i) => s + (i.treatment_level === 'er' || i.treatment_level === 'hospitalization' ? 5 : i.treatment_level === 'clinic' ? 3 : 1), 0);
+      resultsHtml = `
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Results (informational only)</h3><span>40 points — doesn't count toward the evaluation until 2028</span></div>
+          <table><tbody>
+            <tr><td>Injury rate vs. baseline</td><td class="mono" style="text-align:right">10</td><td class="dim" style="text-align:right">No hours-worked data</td></tr>
+            <tr><td>Severity (first aid 1 / medical 3 / lost-time 5)</td><td class="mono" style="text-align:right">15</td><td class="mono" style="text-align:right">Index: ${severityIndex}</td></tr>
+            <tr><td>Vehicle accidents</td><td class="mono" style="text-align:right">5</td><td class="mono" style="text-align:right">${vehicleCount} in range</td></tr>
+            <tr><td>Company property damage</td><td class="mono" style="text-align:right">10</td><td class="mono" style="text-align:right">${propertyCount} in range</td></tr>
+          </tbody></table>
+        </div>
+      `;
+    }
+
     body.innerHTML = statLine(range, `denominator: ${incs.length} incidents in range${selectedMgr ? ` · filtered to ${escapeHtml(selectedMgr)}` : ''}`) + `
       <div class="big">
         <div><div class="v n">${incs.length}</div><div class="k">Total incidents</div></div>
@@ -1041,6 +1158,10 @@ async function renderReport(key) {
         <div><div class="v n">${incs.filter((i) => i.recordable).length}</div><div class="k">Recordable</div></div>
       </div>
       ${detailHtml}
+      ${severityHtml}
+      ${actionsHtml}
+      ${scorecardHtml}
+      ${resultsHtml}
       <div class="card" style="margin-bottom:16px">
         <div class="card-h"><h3>By type</h3><span></span></div>
         <table><tbody>${Object.entries(byType).map(([t, c]) => `<tr><td>${t}</td><td class="mono" style="text-align:right">${c}</td></tr>`).join('') || '<tr><td class="dim">None in range.</td></tr>'}</tbody></table>
