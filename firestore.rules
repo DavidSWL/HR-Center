@@ -359,6 +359,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Incident Review & Comparison — the what-happened/right-way review
+    // HR does with the manager, FK'd by incident_id. The VP has no login,
+    // so her comments and retraining deadline come back on the fillable
+    // PDF she returns and get typed in here by whoever has it — never
+    // holds a diagnosis or medical detail, same as every other safety
+    // record.
+    match /incident_reviews/{reviewId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if false;
+    }
+
     // ---- vehicles ------------------------------------------------------
     // One record per vehicle — plate/transponder here are what Toll
     // Tracker matches statement charges against (not a flat field on the
