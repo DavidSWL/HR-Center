@@ -399,6 +399,7 @@ function openGenerator(key, opts = {}) {
   pendingInterviewDocId = null;
   pendingRetrainingDocId = null;
   pendingReviewDocId = null;
+  pendingVpPdfDataUrl = null;
   sheetRerender = null;
   document.getElementById('menu-view').hidden = true;
   document.getElementById('gen-view').hidden = false;
@@ -4033,6 +4034,7 @@ let linkedIncidentId = null;
 let pendingInterviewDocId = null;
 let pendingRetrainingDocId = null;
 let pendingReviewDocId = null;
+let pendingVpPdfDataUrl = null; // her uploaded PDF, read in readVpPdfUpload(), saved by saveVpResponse()
 
 const ROOT_CAUSE_TAGS = [
   { key: 'training_gap', en: 'Training gap', es: 'Falta de capacitación' },
@@ -5129,6 +5131,11 @@ function renderIncidentReview() {
     <div class="card no-print" id="rv-vp-card" hidden style="margin-bottom:16px">
       <div class="card-h"><h3>VP's response</h3><span>Once she sends the filled-in PDF back</span></div>
       <div class="card-body">
+        <div class="field">
+          <label class="f-lab">Upload her filled-out PDF</label>
+          <input class="f-in" id="rv-vp-pdf-upload" type="file" accept="application/pdf">
+          <span class="dim" id="rv-vp-pdf-status" style="font-size:11px;display:block;margin-top:4px">Pulls her comments, name, and deadline from the PDF's own fields into the boxes below — check them over before saving.</span>
+        </div>
         <div class="frow">
           <div class="field"><label class="f-lab">VP name</label><input class="f-in" id="rv-vp-name"></div>
           <div class="field"><label class="f-lab">Date she responded</label><input class="f-in" id="rv-vp-response-date" type="date"></div>
@@ -5162,7 +5169,61 @@ function renderIncidentReview() {
   }
 
   document.getElementById('rv-generate-btn').addEventListener('click', () => generateIncidentReviewPdf());
+  document.getElementById('rv-vp-pdf-upload').addEventListener('change', (e) => readVpPdfUpload(e.target.files[0]));
   document.getElementById('rv-save-vp-btn').addEventListener('click', () => saveVpResponse());
+}
+
+// Free-text date fields in the PDF (she just typed into a box, not a
+// real date picker) won't always match the yyyy-mm-dd a date input
+// needs -- parse what we can, leave the field for her to fix by hand
+// otherwise rather than silently rejecting it.
+function parseLooseDate(str) {
+  if (!str) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str.trim())) return str.trim();
+  const d = new Date(str);
+  if (isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Pulls her typed answers straight out of the PDF's own fillable fields
+// (named to match in buildIncidentReviewPdf) and the file itself gets
+// kept as the record -- same size backstop as every other uploaded
+// scan/sheet in this app (see vpPdfOk in firestore.rules).
+async function readVpPdfUpload(file) {
+  const status = document.getElementById('rv-vp-pdf-status');
+  if (!file) return;
+  if (file.size > 500 * 1024) {
+    showToast('That PDF is too large to attach (max ~500KB).', 'error');
+    document.getElementById('rv-vp-pdf-upload').value = '';
+    return;
+  }
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await PDFLib.PDFDocument.load(arrayBuffer);
+    const form = pdf.getForm();
+    const getField = (name) => { try { return form.getTextField(name).getText() || ''; } catch { return ''; } };
+    const comments = getField('vp_comments');
+    const name = getField('vp_name');
+    const responseDate = parseLooseDate(getField('vp_response_date'));
+    const deadline = parseLooseDate(getField('vp_retraining_deadline'));
+    if (comments) document.getElementById('rv-vp-comments').value = comments;
+    if (name) document.getElementById('rv-vp-name').value = name;
+    if (responseDate) document.getElementById('rv-vp-response-date').value = responseDate;
+    if (deadline) document.getElementById('rv-vp-deadline').value = deadline;
+
+    pendingVpPdfDataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    status.textContent = 'Pulled in from the PDF — double-check the boxes below, then save.';
+    showToast('Read the VP\'s PDF. Review what came in below before saving.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not read that PDF — enter her response by hand below.', 'error');
+    document.getElementById('rv-vp-pdf-upload').value = '';
+  }
 }
 
 function readIncidentReviewForm() {
@@ -5341,11 +5402,13 @@ async function saveVpResponse() {
   const vpName = document.getElementById('rv-vp-name').value.trim();
   const responseDate = document.getElementById('rv-vp-response-date').value;
   try {
-    await setDoc(doc(db, 'incident_reviews', pendingReviewDocId), {
+    const data = {
       status: 'vp_responded', vp_comments: comments, vp_name: vpName,
       vp_response_date: responseDate, vp_retraining_deadline: deadline,
       vp_response_entered_by: profile.uid, vp_response_entered_at: serverTimestamp(),
-    }, { merge: true });
+    };
+    if (pendingVpPdfDataUrl) data.vp_pdf_data_url = pendingVpPdfDataUrl;
+    await setDoc(doc(db, 'incident_reviews', pendingReviewDocId), data, { merge: true });
     const reviewSnap = await getDoc(doc(db, 'incident_reviews', pendingReviewDocId));
     const rd = reviewSnap.data();
     if (deadline && rd.manager_id) {
@@ -5391,6 +5454,9 @@ async function loadIncidentReview(id) {
   document.getElementById('rv-vp-response-date').value = d.vp_response_date || '';
   document.getElementById('rv-vp-comments').value = d.vp_comments || '';
   document.getElementById('rv-vp-deadline').value = d.vp_retraining_deadline || '';
+  document.getElementById('rv-vp-pdf-status').innerHTML = d.vp_pdf_data_url
+    ? `Her filled-out PDF is on file (<a href="${d.vp_pdf_data_url}" target="_blank" rel="noopener">view</a>) — uploading a new one replaces it.`
+    : "Pulls her comments, name, and deadline from the PDF's own fields into the boxes below — check them over before saving.";
   document.getElementById('rv-generated-note').textContent = d.status === 'vp_responded'
     ? "VP response already on file — editing and saving below will update it."
     : "PDF previously generated. Re-generate if you need another copy, or enter the VP's response below.";

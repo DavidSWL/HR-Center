@@ -133,6 +133,14 @@ service cloud.firestore {
         || data.sign_in_sheet_data_url.size() < 700000;
     }
 
+    // The VP's filled-out Incident Review PDF, same data: URI pattern as
+    // the fields above — docgen.html caps the file at 500KB client-side
+    // before it's ever base64-encoded here.
+    function vpPdfOk(data) {
+      return !('vp_pdf_data_url' in data) || data.vp_pdf_data_url == null
+        || data.vp_pdf_data_url.size() < 700000;
+    }
+
     // Before/after vehicle condition photos — same count-cap backstop as
     // incidentPhotosOk above (vehicles.html resizes/compresses each one
     // client-side before it ever reaches here).
@@ -367,8 +375,8 @@ service cloud.firestore {
     // record.
     match /incident_reviews/{reviewId} {
       allow read: if isHrUser();
-      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
-      allow update: if isHrUser() && isClean(request.resource.data);
+      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data) && vpPdfOk(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data) && vpPdfOk(request.resource.data);
       allow delete: if false;
     }
 
