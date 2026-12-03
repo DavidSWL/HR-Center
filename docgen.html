@@ -4134,11 +4134,12 @@ function renderIncidentReport() {
           <div class="field" id="ir-repeat-dates-field" hidden style="margin-top:4px"><label class="f-lab">If yes, prior date(s)</label><input class="f-in" id="ir-repeat-dates" placeholder="e.g. Mar 2026, Jul 2026"></div>
         </div>
 
-        <div class="field">
+        <div class="field" id="ir-corrective-field" hidden>
           <label class="f-lab">Corrective actions</label>
           <div id="ir-corrective-rows"></div>
           <button class="gh" id="ir-add-corrective-btn" type="button" style="margin-top:4px">+ Add corrective action</button>
         </div>
+        <p class="dim no-print" id="ir-corrective-hint" style="margin:-6px 0 12px;font-size:12px">A corrective action only applies to a preventable incident — mark "Was it preventable?" Yes to add one.</p>
 
         <div class="field"><label class="f-lab">Follow-up: discussed with staff involved — who</label><input class="f-in" id="ir-discussed-staff-who"></div>
         <div class="field"><label class="f-lab">Follow-up: other — describe</label><input class="f-in" id="ir-other-detail"></div>
@@ -4175,6 +4176,19 @@ function renderIncidentReport() {
   });
   document.getElementById('ir-vp-decision').addEventListener('change', (e) => {
     document.getElementById('ir-vp-method-field').hidden = e.target.value !== 'suggests_different';
+  });
+  // A corrective action is a response to something preventable going
+  // wrong -- an injury that wasn't preventable (or isn't assessed yet)
+  // doesn't get one. Switching away from "Yes" clears any rows so a
+  // stray corrective action can't survive a changed assessment.
+  document.getElementById('ir-preventable').addEventListener('change', (e) => {
+    const isPreventable = e.target.value === 'yes';
+    document.getElementById('ir-corrective-field').hidden = !isPreventable;
+    document.getElementById('ir-corrective-hint').hidden = isPreventable;
+    if (!isPreventable) {
+      document.getElementById('ir-corrective-rows').innerHTML = '';
+      document.getElementById('ir-corrective-rows').appendChild(correctiveRowEl());
+    }
   });
   document.getElementById('ir-corrective-rows').appendChild(correctiveRowEl());
   document.getElementById('ir-add-corrective-btn').addEventListener('click', () => {
@@ -4323,6 +4337,8 @@ async function restoreIncidentReportDraft(f) {
   document.getElementById('ir-repeat-incident').checked = !!f.repeatIncident;
   document.getElementById('ir-repeat-dates-field').hidden = !f.repeatIncident;
   document.getElementById('ir-repeat-dates').value = f.repeatIncidentDates || '';
+  document.getElementById('ir-corrective-field').hidden = f.preventable !== 'yes';
+  document.getElementById('ir-corrective-hint').hidden = f.preventable === 'yes';
   const rowsBox = document.getElementById('ir-corrective-rows');
   rowsBox.innerHTML = '';
   (f.correctiveActions && f.correctiveActions.length ? f.correctiveActions : [{}]).forEach((row) => rowsBox.appendChild(correctiveRowEl(row)));
@@ -4392,7 +4408,10 @@ function readIncidentReportForm() {
     atFaultAccident: document.getElementById('ir-at-fault-accident').checked,
     repeatIncident: document.getElementById('ir-repeat-incident').checked,
     repeatIncidentDates: document.getElementById('ir-repeat-incident').checked ? document.getElementById('ir-repeat-dates').value.trim() : '',
-    correctiveActions: collectCorrectiveRows(),
+    // Enforced here too, not just by hiding the field -- a corrective
+    // action never gets saved against anything but a preventable
+    // incident, however the form got into that state.
+    correctiveActions: document.getElementById('ir-preventable').value === 'yes' ? collectCorrectiveRows() : [],
     discussedStaffWho: document.getElementById('ir-discussed-staff-who').value.trim(),
     otherDetail: document.getElementById('ir-other-detail').value.trim(),
     comments: document.getElementById('ir-comments').value.trim(),
@@ -6713,6 +6732,8 @@ async function populateIncidentReportForm(d) {
   document.getElementById('ir-repeat-incident').checked = !!d.repeat_incident;
   document.getElementById('ir-repeat-dates-field').hidden = !d.repeat_incident;
   document.getElementById('ir-repeat-dates').value = d.repeat_incident_dates || '';
+  document.getElementById('ir-corrective-field').hidden = d.preventable !== 'yes';
+  document.getElementById('ir-corrective-hint').hidden = d.preventable === 'yes';
   const rowsBox = document.getElementById('ir-corrective-rows');
   rowsBox.innerHTML = '';
   (d.corrective_actions && d.corrective_actions.length ? d.corrective_actions : [{}]).forEach((row) => rowsBox.appendChild(correctiveRowEl({ action: row.action, ownerId: row.owner_id, due: row.due, done: row.done, taskCreated: row.task_created })));
