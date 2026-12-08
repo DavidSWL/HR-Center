@@ -417,6 +417,17 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Random field safety audits (HR/Safety walking a job site with the
+    // paper "Field Safety Audit" checklist) -- feeds the Random field
+    // audits measure on the safety bonus scorecard. Never deleted, same
+    // reasoning as safety_meetings: it's a record of what was found.
+    match /field_audits/{auditId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if false;
+    }
+
     // ---- foreman training ---------------------------------------------
     // David runs these live (call or in person) and checks off who
     // attended — foremen never log in themselves. Topics are reusable

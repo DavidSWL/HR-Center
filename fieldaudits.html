@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field audits — SWL HR</title>
+<link rel="icon" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="app">
+  <aside class="side" id="sidebar"></aside>
+
+  <div class="main" id="main" data-theme="light">
+    <header class="bar">
+      <div><h1>Field safety audits</h1></div>
+      <div style="display:flex;align-items:center;gap:18px">
+        <div class="toggle">
+          <button class="on" data-t="light" type="button">Light</button>
+          <button data-t="dark" type="button">Dark</button>
+        </div>
+        <div class="s" id="header-date"></div>
+      </div>
+    </header>
+
+    <section class="view">
+
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-h"><h3>Log a field audit</h3><span>Random Field Audit Sheet</span></div>
+        <div class="card-body">
+          <form id="audit-form">
+            <div class="frow">
+              <div class="field">
+                <label class="f-lab" for="fa-date">Date</label>
+                <input class="f-in" id="fa-date" type="date" required>
+              </div>
+              <div class="field">
+                <label class="f-lab" for="fa-time">Time</label>
+                <input class="f-in" id="fa-time" type="time">
+              </div>
+              <div class="field">
+                <label class="f-lab" for="fa-auditor">Auditor</label>
+                <select class="f-in" id="fa-auditor" required><option value="">Select…</option></select>
+              </div>
+            </div>
+            <div class="frow">
+              <div class="field">
+                <label class="f-lab" for="fa-branch">Branch</label>
+                <select class="f-in" id="fa-branch" required>
+                  <option value="">Select…</option>
+                  <option value="OC">OC</option>
+                  <option value="LA">LA</option>
+                  <option value="IE">IE</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="f-lab" for="fa-department">Department</label>
+                <select class="f-in" id="fa-department" required>
+                  <option value="">Select…</option>
+                  <option value="Maintenance">Maintenance</option>
+                  <option value="Trees">Trees</option>
+                  <option value="Enhancements">Enhancements</option>
+                  <option value="Mechanics">Mechanics</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="f-lab" for="fa-manager">Manager this crew reports to</label>
+                <select class="f-in" id="fa-manager" required><option value="">Select…</option></select>
+                <span class="dim" style="font-size:11px">Needed for this to count toward that manager's field-audit score, below.</span>
+              </div>
+            </div>
+            <div class="frow">
+              <div class="field">
+                <label class="f-lab" for="fa-foreman">Foreman / crew</label>
+                <input class="f-in" id="fa-foreman">
+              </div>
+              <div class="field">
+                <label class="f-lab" for="fa-crewsize">Crew size</label>
+                <input class="f-in" id="fa-crewsize" type="number" min="0">
+              </div>
+              <div class="field">
+                <label class="f-lab" for="fa-temp">Temperature (°F)</label>
+                <input class="f-in" id="fa-temp" type="number">
+              </div>
+            </div>
+            <div class="frow">
+              <div class="field">
+                <label class="f-lab" for="fa-jobsite">Job site / address</label>
+                <input class="f-in" id="fa-jobsite">
+              </div>
+              <div class="field">
+                <label class="f-lab" for="fa-vehicle">Vehicle / equipment #</label>
+                <input class="f-in" id="fa-vehicle">
+              </div>
+              <div class="field">
+                <label class="f-lab" for="fa-client">Client / property</label>
+                <input class="f-in" id="fa-client">
+              </div>
+            </div>
+
+            <div id="checklist-sections"></div>
+
+            <div class="card" style="margin:16px 0;background:var(--bg)">
+              <div class="card-h"><h3>Immediate danger</h3><span></span></div>
+              <div class="card-body">
+                <div class="field">
+                  <label class="f-lab" for="fa-stopped">Was work stopped for an imminent hazard?</label>
+                  <select class="f-in" id="fa-stopped">
+                    <option value="no">No</option>
+                    <option value="yes">Yes</option>
+                  </select>
+                </div>
+                <div class="field" id="fa-stopped-detail-field" hidden>
+                  <label class="f-lab" for="fa-stopped-detail">Describe it and who was notified</label>
+                  <textarea class="f-in" id="fa-stopped-detail" rows="2"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom:16px;background:var(--bg)">
+              <div class="card-h"><h3>Employee check-in</h3><span>Ask two employees</span></div>
+              <div class="card-body">
+                <div class="field">
+                  <label class="f-lab" for="fa-q1">"What would you do if you got hurt on this job?"</label>
+                  <textarea class="f-in" id="fa-q1" rows="2"></textarea>
+                </div>
+                <div class="field">
+                  <label class="f-lab" for="fa-q2">"If you saw a hazard, who would you tell?"</label>
+                  <textarea class="f-in" id="fa-q2" rows="2"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom:16px;background:var(--bg)">
+              <div class="card-h"><h3>Findings and corrective actions</h3><span>A finding with no owner and due date won't create a follow-up task</span></div>
+              <div class="card-body">
+                <div id="finding-rows"></div>
+                <button type="button" class="gh" id="add-finding-btn">+ Add finding</button>
+              </div>
+            </div>
+
+            <div class="frow">
+              <div class="field">
+                <label class="f-lab" for="fa-result">Overall result</label>
+                <select class="f-in" id="fa-result">
+                  <option value="meets">Meets expectations</option>
+                  <option value="needs_improvement">Needs improvement</option>
+                  <option value="followup_required">Follow-up audit required</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="f-lab" for="fa-photos">Photos taken</label>
+                <select class="f-in" id="fa-photos">
+                  <option value="no">No</option>
+                  <option value="yes">Yes</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="f-lab">Checklist pass rate</label>
+                <div class="f-in" id="fa-live-score" style="background:var(--bg);font-family:var(--mono)">—</div>
+              </div>
+            </div>
+
+            <div class="frow">
+              <div class="field">
+                <label class="f-lab" for="fa-auditor-sign">Auditor sign-off</label>
+                <input class="f-in" id="fa-auditor-sign" placeholder="Type a name">
+              </div>
+              <div class="field">
+                <label class="f-lab" for="fa-foreman-sign">Foreman sign-off</label>
+                <input class="f-in" id="fa-foreman-sign" placeholder="Type a name">
+              </div>
+            </div>
+
+            <button type="submit" class="gh solid">Log audit</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-h">
+          <h3>Field audit score by manager — full year</h3>
+          <span>Share of checklist items passed across all of a manager's audits for the year</span>
+        </div>
+        <div class="tools">
+          <select class="inp" id="score-year"></select>
+        </div>
+        <table>
+          <thead><tr><th>Manager</th><th style="text-align:right">Audits</th><th style="text-align:right">Items checked</th><th style="text-align:right">Pass rate</th><th style="text-align:right">Example points (of 15)</th></tr></thead>
+          <tbody id="score-rows"></tbody>
+        </table>
+        <div class="legend">Example scale from the scoring document: 90%+ earns full points, 80–89% most, 70–79% about half, under 70% none. The owners set the real scale and point reductions — this is an illustration, not the final score.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h3>Audit log</h3><span id="log-summary">—</span></div>
+        <table>
+          <thead><tr><th>Date</th><th>Branch</th><th>Department</th><th>Manager</th><th>Auditor</th><th>Pass rate</th><th>Result</th><th>Findings</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+import { requireAuth } from './auth.js';
+import { initShell, showToast, formatDate } from './app.js';
+import { db } from './firebaseconfig.js';
+import {
+  collection, doc, getDoc, getDocs, addDoc, writeBatch, serverTimestamp,
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const profile = await requireAuth();
+if (!profile) throw new Error('not authenticated');
+initShell('fieldaudits', profile);
+
+document.getElementById('header-date').textContent =
+  new Date().toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+document.getElementById('fa-date').value = new Date().toISOString().slice(0, 10);
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str ?? '';
+  return div.innerHTML;
+}
+
+// The six checklist sections from the paper "Field Safety Audit" sheet,
+// verbatim by item number so this page and the printed form never drift
+// apart. Section 6 is the one department-specific item that actually
+// applies to the crew being audited — the other three get set to N/A
+// automatically when the department is picked, below.
+const AUDIT_SECTIONS = [
+  { id: 'heat', label: '1. Heat and Weather', items: [
+    { id: '1.1', text: 'Drinking water available and enough for the crew' },
+    { id: '1.2', text: 'Shade available and cool-down rest allowed' },
+    { id: '1.3', text: 'Written heat procedures on site' },
+    { id: '1.4', text: 'Crew can state the job site address for 911' },
+    { id: '1.5', text: 'At 95°F or higher, high-heat procedures in place' },
+  ]},
+  { id: 'ppe', label: '2. Personal Protective Equipment', items: [
+    { id: '2.1', text: 'Eye/face protection worn when required' },
+    { id: '2.2', text: 'Hearing protection worn when required' },
+    { id: '2.3', text: 'Gloves, chaps, hard hats, and boots worn when required' },
+    { id: '2.4', text: 'High-visibility clothing worn near traffic' },
+    { id: '2.5', text: 'PPE in good condition' },
+  ]},
+  { id: 'equip', label: '3. Equipment and Tools', items: [
+    { id: '3.1', text: 'Pre-use inspection done, guards in place' },
+    { id: '3.2', text: 'Tools in good condition, used as intended' },
+    { id: '3.3', text: 'Fuel and chemicals stored and labeled properly' },
+    { id: '3.4', text: 'Fire extinguisher on truck, charged, in date' },
+  ]},
+  { id: 'vehicles', label: '4. Vehicles and Trailers', items: [
+    { id: '4.1', text: 'Pre-trip check done, no defects' },
+    { id: '4.2', text: 'Trailer hitch, chains, and lights in good order' },
+    { id: '4.3', text: 'Loads secured' },
+    { id: '4.4', text: 'Backing done with a spotter where possible' },
+  ]},
+  { id: 'crew', label: '5. Crew Knowledge and Documentation', items: [
+    { id: '5.1', text: 'Last tailgate held and signed in GotSafety' },
+    { id: '5.2', text: 'Employees know how to report an injury or hazard' },
+    { id: '5.3', text: 'First aid kit on truck and stocked' },
+    { id: '5.4', text: 'Employees say they can report a problem without fear' },
+  ]},
+  { id: 'dept', label: '6. Department-Specific', items: [
+    { id: '6.1', text: 'Maintenance: ladders, sprayers, pesticide handling', dept: 'Maintenance' },
+    { id: '6.2', text: 'Trees: climbing gear, chipper, power line clearance', dept: 'Trees' },
+    { id: '6.3', text: 'Enhancements: utilities marked, trench safety, traffic control', dept: 'Enhancements' },
+    { id: '6.4', text: 'Mechanics: lockout-tagout, jack stands, compressed air', dept: 'Mechanics' },
+  ]},
+];
+const ALL_ITEM_IDS = AUDIT_SECTIONS.flatMap((s) => s.items.map((i) => i.id));
+
+function renderChecklistSections() {
+  document.getElementById('checklist-sections').innerHTML = AUDIT_SECTIONS.map((section) => `
+    <div class="card" style="margin:16px 0;background:var(--bg)">
+      <div class="card-h"><h3>${escapeHtml(section.label)}</h3><span></span></div>
+      <table>
+        <thead><tr><th>Item</th><th style="width:110px">Result</th><th>Notes</th></tr></thead>
+        <tbody>
+          ${section.items.map((item) => `
+            <tr>
+              <td>${item.id} ${escapeHtml(item.text)}</td>
+              <td>
+                <select class="f-in audit-item-result" data-item="${item.id}" style="padding:4px">
+                  <option value="">—</option>
+                  <option value="y">Y</option>
+                  <option value="n">N</option>
+                  <option value="na">N/A</option>
+                </select>
+              </td>
+              <td><input class="f-in audit-item-notes" data-item="${item.id}" style="padding:4px"></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `).join('');
+  document.querySelectorAll('.audit-item-result').forEach((sel) => sel.addEventListener('change', updateLiveScore));
+}
+renderChecklistSections();
+
+// Only the department actually being audited applies in Section 6 — the
+// other three are N/A by default (still editable) rather than left
+// blank and dragging the pass rate down for something that never
+// applied to this crew.
+document.getElementById('fa-department').addEventListener('change', (e) => {
+  const dept = e.target.value;
+  AUDIT_SECTIONS.find((s) => s.id === 'dept').items.forEach((item) => {
+    const sel = document.querySelector(`.audit-item-result[data-item="${item.id}"]`);
+    if (!sel.value) sel.value = item.dept === dept ? '' : 'na';
+  });
+  updateLiveScore();
+});
+
+document.getElementById('fa-stopped').addEventListener('change', (e) => {
+  document.getElementById('fa-stopped-detail-field').hidden = e.target.value !== 'yes';
+});
+
+function readChecklist() {
+  const items = {};
+  const notes = {};
+  document.querySelectorAll('.audit-item-result').forEach((sel) => {
+    if (sel.value) items[sel.dataset.item] = sel.value;
+  });
+  document.querySelectorAll('.audit-item-notes').forEach((inp) => {
+    if (inp.value.trim()) notes[inp.dataset.item] = inp.value.trim();
+  });
+  return { items, notes };
+}
+
+// Pass rate excludes N/A items on both sides, same rule the scoring
+// document uses ("share of checklist items passed") — a crew isn't
+// penalized for a department-specific item that never applied to them.
+function passRate(items) {
+  const vals = Object.values(items);
+  const y = vals.filter((v) => v === 'y').length;
+  const n = vals.filter((v) => v === 'n').length;
+  return (y + n) ? y / (y + n) : null;
+}
+
+function updateLiveScore() {
+  const { items } = readChecklist();
+  const rate = passRate(items);
+  document.getElementById('fa-live-score').textContent = rate === null ? '—' : `${Math.round(rate * 100)}%`;
+}
+
+// ---- findings & corrective actions (same dynamic-row pattern as the
+// Incident Review's corrective actions table) ----
+function findingRowEl(data = {}) {
+  const row = document.createElement('div');
+  row.className = 'frow fa-finding-row';
+  row.style.alignItems = 'flex-end';
+  row.dataset.taskCreated = data.taskCreated ? '1' : '';
+  row.innerHTML = `
+    <div class="field" style="flex:2"><label class="f-lab">Finding / hazard observed</label><input class="f-in fa-finding-text"></div>
+    <div class="field" style="flex:2"><label class="f-lab">Corrective action</label><input class="f-in fa-finding-action"></div>
+    <div class="field"><label class="f-lab">Responsible</label><select class="f-in fa-finding-owner"><option value="">Choose…</option>${staff.map((s) => `<option value="${s.id}">${escapeHtml(s.name || s.email || s.id)}</option>`).join('')}</select></div>
+    <div class="field"><label class="f-lab">Due date</label><input class="f-in fa-finding-due" type="date"></div>
+    <div class="field"><label class="f-lab">Priority</label>
+      <select class="f-in fa-finding-priority">
+        <option value="H">H — before work continues</option>
+        <option value="M">M — within 7 days</option>
+        <option value="L">L — next opportunity</option>
+      </select>
+    </div>
+    <button class="gh" type="button" style="margin-bottom:10px" aria-label="Remove row">&times;</button>
+  `;
+  row.querySelector('.fa-finding-text').value = data.finding || '';
+  row.querySelector('.fa-finding-action').value = data.action || '';
+  row.querySelector('.fa-finding-owner').value = data.responsible_id || '';
+  row.querySelector('.fa-finding-due').value = data.due || '';
+  row.querySelector('.fa-finding-priority').value = data.priority || 'M';
+  row.querySelector('button').addEventListener('click', () => row.remove());
+  return row;
+}
+
+function collectFindings() {
+  return [...document.querySelectorAll('.fa-finding-row')].map((row) => ({
+    finding: row.querySelector('.fa-finding-text').value.trim(),
+    action: row.querySelector('.fa-finding-action').value.trim(),
+    responsible_id: row.querySelector('.fa-finding-owner').value,
+    due: row.querySelector('.fa-finding-due').value,
+    priority: row.querySelector('.fa-finding-priority').value,
+    taskCreated: row.dataset.taskCreated === '1',
+  })).filter((f) => f.finding || f.action);
+}
+
+document.getElementById('add-finding-btn').addEventListener('click', () => {
+  document.getElementById('finding-rows').appendChild(findingRowEl());
+});
+
+let employees = [];
+let staff = [];
+let managerList = [];
+
+async function loadStaff() {
+  const snap = await getDocs(collection(db, 'users'));
+  staff = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  document.getElementById('fa-auditor').innerHTML = '<option value="">Select…</option>' +
+    staff.map((s) => `<option value="${s.id}">${escapeHtml(s.name || s.email || s.id)}</option>`).join('');
+}
+
+async function loadManagerList() {
+  const empSnap = await getDocs(collection(db, 'employees'));
+  employees = empSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.status !== 'terminated');
+  const mgrSnap = await getDoc(doc(db, 'settings', 'managers'));
+  const managerIds = new Set(mgrSnap.exists() ? (mgrSnap.data().employee_ids || []) : []);
+  managerList = employees.filter((e) => managerIds.has(e.id)).map((e) => `${e.first_name} ${e.last_name}`).sort();
+  document.getElementById('fa-manager').innerHTML = '<option value="">Select…</option>' +
+    managerList.map((n) => `<option value="${n}">${n}</option>`).join('');
+}
+
+let audits = [];
+
+async function loadAudits() {
+  const snap = await getDocs(collection(db, 'field_audits'));
+  audits = snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  render();
+  populateScoreYears();
+  renderScoreTable();
+}
+
+function auditPassRate(a) {
+  return passRate(a.items || {});
+}
+
+function render() {
+  document.getElementById('log-summary').textContent = `${audits.length} logged`;
+  document.getElementById('rows').innerHTML = audits.length ? audits.map((a) => {
+    const rate = auditPassRate(a);
+    const findingCount = (a.findings || []).length;
+    const resultLabel = { meets: 'Meets expectations', needs_improvement: 'Needs improvement', followup_required: 'Follow-up required' }[a.overall_result] || '—';
+    const resultPill = a.overall_result === 'meets' ? '<span class="pill ok">' + resultLabel + '</span>'
+      : a.overall_result === 'followup_required' ? '<span class="pill bad">' + resultLabel + '</span>'
+      : '<span class="pill mid">' + resultLabel + '</span>';
+    return `
+      <tr>
+        <td class="mono">${formatDate(a.date)}</td>
+        <td class="mono">${a.branch || '—'}</td>
+        <td class="dim">${a.department || '—'}</td>
+        <td class="dim">${escapeHtml(a.manager || '')}</td>
+        <td class="dim">${escapeHtml(a.auditor_name || '')}</td>
+        <td class="mono">${rate === null ? '—' : Math.round(rate * 100) + '%'}</td>
+        <td>${resultPill}</td>
+        <td class="mono">${findingCount}</td>
+      </tr>
+    `;
+  }).join('') : '<tr><td colspan="8" class="dim">No field audits logged yet.</td></tr>';
+}
+
+function populateScoreYears() {
+  const sel = document.getElementById('score-year');
+  const years = new Set([new Date().getFullYear()]);
+  audits.forEach((a) => { if (a.date) years.add(Number(a.date.slice(0, 4))); });
+  const sorted = [...years].sort((a, b) => b - a);
+  const prev = sel.value;
+  sel.innerHTML = sorted.map((y) => `<option value="${y}">${y}</option>`).join('');
+  sel.value = sorted.includes(Number(prev)) ? prev : String(new Date().getFullYear());
+}
+
+// The example scale straight from "Safety Bonus Explained in Plain
+// English": 90%+ full points, 80-89% most, 70-79% about half, under 70%
+// none. The doc is explicit the owners set the real scale — this is
+// illustrative so the number means something while that's pending.
+function examplePoints(rate) {
+  if (rate === null) return null;
+  if (rate >= 0.9) return 15;
+  if (rate >= 0.8) return 12;
+  if (rate >= 0.7) return 7.5;
+  return 0;
+}
+
+function renderScoreTable() {
+  const year = document.getElementById('score-year').value;
+  const inYear = audits.filter((a) => a.date && a.date.startsWith(year));
+  document.getElementById('score-rows').innerHTML = managerList.length ? managerList.map((name) => {
+    const mine = inYear.filter((a) => a.manager === name);
+    let y = 0, n = 0;
+    mine.forEach((a) => {
+      Object.values(a.items || {}).forEach((v) => { if (v === 'y') y++; if (v === 'n') n++; });
+    });
+    const rate = (y + n) ? y / (y + n) : null;
+    const pts = examplePoints(rate);
+    return `
+      <tr>
+        <td>${escapeHtml(name)}</td>
+        <td class="mono" style="text-align:right">${mine.length}</td>
+        <td class="mono" style="text-align:right">${y + n}</td>
+        <td class="mono" style="text-align:right">${rate === null ? '—' : Math.round(rate * 100) + '%'}</td>
+        <td class="mono" style="text-align:right">${pts === null ? '—' : pts}</td>
+      </tr>
+    `;
+  }).join('') : '<tr><td colspan="5" class="dim">No managers marked yet — add them in Settings → Managers.</td></tr>';
+}
+
+document.getElementById('score-year').addEventListener('change', renderScoreTable);
+
+document.getElementById('audit-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const { items, notes } = readChecklist();
+  const findings = collectFindings();
+  const auditorSel = document.getElementById('fa-auditor');
+  const auditorName = (staff.find((s) => s.id === auditorSel.value) || {}).name || '';
+
+  try {
+    const batch = writeBatch(db);
+    const auditRef = doc(collection(db, 'field_audits'));
+
+    // Each finding with an owner and a due date gets its own follow-up
+    // task, same rule as the Incident Review's corrective actions —
+    // generating a document that identifies a problem files it, it
+    // doesn't just print it.
+    const findingsOut = findings.map((f) => {
+      if (!f.taskCreated && f.responsible_id && f.due) {
+        batch.set(doc(collection(db, 'tasks')), {
+          assigned_to: f.responsible_id, due_date: f.due,
+          instructions: `Field audit finding (priority ${f.priority}) — ${f.finding || f.action}${f.action && f.finding ? ' — fix: ' + f.action : ''}`,
+          recurring: 'none', status: 'open', linked_doc_id: auditRef.id, linked_doc_type: 'field_audit',
+          entered_by: profile.uid, entered_at: serverTimestamp(),
+        });
+        return { ...f, taskCreated: true };
+      }
+      return f;
+    });
+
+    batch.set(auditRef, {
+      date: document.getElementById('fa-date').value,
+      time: document.getElementById('fa-time').value,
+      auditor_id: auditorSel.value,
+      auditor_name: auditorName,
+      branch: document.getElementById('fa-branch').value,
+      department: document.getElementById('fa-department').value,
+      manager: document.getElementById('fa-manager').value,
+      foreman_crew: document.getElementById('fa-foreman').value.trim(),
+      crew_size: parseInt(document.getElementById('fa-crewsize').value || '0', 10) || null,
+      temperature: document.getElementById('fa-temp').value ? Number(document.getElementById('fa-temp').value) : null,
+      job_site: document.getElementById('fa-jobsite').value.trim(),
+      vehicle_equipment: document.getElementById('fa-vehicle').value.trim(),
+      client_property: document.getElementById('fa-client').value.trim(),
+      items, item_notes: notes,
+      work_stopped: document.getElementById('fa-stopped').value === 'yes',
+      work_stopped_detail: document.getElementById('fa-stopped').value === 'yes' ? document.getElementById('fa-stopped-detail').value.trim() : '',
+      checkin_q1: document.getElementById('fa-q1').value.trim(),
+      checkin_q2: document.getElementById('fa-q2').value.trim(),
+      findings: findingsOut,
+      overall_result: document.getElementById('fa-result').value,
+      photos_taken: document.getElementById('fa-photos').value === 'yes',
+      auditor_sign: document.getElementById('fa-auditor-sign').value.trim(),
+      foreman_sign: document.getElementById('fa-foreman-sign').value.trim(),
+      entered_by: profile.uid, entered_at: serverTimestamp(),
+    });
+
+    await batch.commit();
+    await addDoc(collection(db, 'activity'), {
+      module: 'field_audits',
+      item: `Field audit — ${document.getElementById('fa-branch').value} ${document.getElementById('fa-department').value} (${document.getElementById('fa-manager').value})`,
+      entered_by: profile.uid, entered_at: serverTimestamp(),
+    });
+
+    document.getElementById('audit-form').reset();
+    document.getElementById('fa-date').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('finding-rows').innerHTML = '';
+    document.querySelectorAll('.audit-item-notes').forEach((inp) => inp.value = '');
+    document.getElementById('fa-stopped-detail-field').hidden = true;
+    document.getElementById('fa-live-score').textContent = '—';
+    showToast('Field audit logged.');
+    await loadAudits();
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save — ' + err.message, 'error');
+  }
+});
+
+await loadStaff();
+await loadManagerList();
+await loadAudits();
+</script>
+</body>
+</html>

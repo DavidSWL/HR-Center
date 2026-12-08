@@ -877,7 +877,7 @@ async function renderReport(key) {
   }
 
   else if (key === 'safety') {
-    await ensureLoaded(['incidents', 'employees', 'safety_meetings']);
+    await ensureLoaded(['incidents', 'employees', 'safety_meetings', 'field_audits']);
     const selectedMgr = document.getElementById('report-mgr-select').value;
     const incs = data.incidents.filter((i) => inRange(i.date, range) && (!selectedMgr || i.supervisor === selectedMgr));
     const cost = incs.reduce((s, i) => s + Number(i.cost || 0), 0);
@@ -1106,15 +1106,28 @@ async function renderReport(key) {
       const totalActions = allActions.length;
       const notOverdueCount = totalActions - overdueActions.length;
       const fixesPts = totalActions ? Math.round((10 * notOverdueCount / totalActions) * 10) / 10 : null;
+
+      // Random field audits -- same pass-rate rule as the Field Audits
+      // page: share of Y/N checklist items passed (N/A excluded both
+      // sides) across all of this manager's audits for the report's
+      // year. The 90/80/70% breakpoints are the scoring document's own
+      // example, not a confirmed scale -- same caveat as Field Audits.
+      const faYear = range.end ? range.end.slice(0, 4) : String(new Date().getFullYear());
+      const myAudits = data.field_audits.filter((a) => a.manager === selectedMgr && a.date && a.date.startsWith(faYear));
+      let faY = 0, faN = 0;
+      myAudits.forEach((a) => Object.values(a.items || {}).forEach((v) => { if (v === 'y') faY++; if (v === 'n') faN++; }));
+      const faRate = (faY + faN) ? faY / (faY + faN) : null;
+      const fieldAuditPts = faRate === null ? null : faRate >= 0.9 ? 15 : faRate >= 0.8 ? 12 : faRate >= 0.7 ? 7.5 : 0;
+
       const prevMeasures = [
         { label: 'Tailgate completion', points: 15, value: `${monthsComplete}/12 months complete — ${tailgatePts} pts`, ok: monthsComplete === 12 },
         { label: 'Hazard & near-miss reporting', points: 10, pending: true },
         { label: 'Fixes closed within 14 days', points: 10, value: totalActions ? `${notOverdueCount}/${totalActions} — ${fixesPts} pts` : null, ok: totalActions ? notOverdueCount === totalActions : null, pending: !totalActions },
         { label: 'Incident follow-up (review/retrain package)', points: 10, pending: true },
-        { label: 'Random field audits (HR/Safety)', points: 15, pending: true },
+        { label: 'Random field audits (HR/Safety)', points: 15, value: myAudits.length ? `${myAudits.length} audit${myAudits.length > 1 ? 's' : ''}, ${Math.round(faRate * 100)}% pass — ${fieldAuditPts} pts` : null, ok: myAudits.length ? fieldAuditPts === 15 : null, pending: !myAudits.length },
       ];
-      const subtotal = tailgatePts + (fixesPts || 0);
-      const subtotalPossible = 15 + (totalActions ? 10 : 0);
+      const subtotal = tailgatePts + (fixesPts || 0) + (fieldAuditPts || 0);
+      const subtotalPossible = 15 + (totalActions ? 10 : 0) + (myAudits.length ? 15 : 0);
       const reservedPending = prevMeasures.filter((m) => m.pending).reduce((s, m) => s + m.points, 0);
       scorecardHtml = `
         <div class="card" style="margin-bottom:16px">
@@ -1130,7 +1143,7 @@ async function renderReport(key) {
             `).join('')}
           </tbody></table>
           <div class="legend">
-            <span>Computed so far: ${subtotal} of ${subtotalPossible} trackable points. ${reservedPending} points (hazard/near-miss reporting, incident follow-up, random field audits) aren't scoreable yet — not a final 2027 score.</span>
+            <span>Computed so far: ${subtotal} of ${subtotalPossible} trackable points. ${reservedPending} points (${prevMeasures.filter((m) => m.pending).map((m) => m.label.toLowerCase()).join(', ')}) aren't scoreable yet — not a final 2027 score.</span>
           </div>
         </div>
       `;
