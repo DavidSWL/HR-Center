@@ -1,1422 +1,2157 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reports — SWL HR</title>
-<link rel="icon" href="favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
-<style>
-.print-only { display:none; }
-@media print {
-  .side, .bar .toggle, .acts, #range-bar, .no-print { display:none !important; }
-  .print-only { display:table-cell !important; }
-  .app { display:block; }
-  .view { padding:0; }
-}
-.report-menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
-.report-tile{border:1px solid var(--line);background:var(--raise);padding:16px;cursor:pointer;text-align:left}
-.report-tile:hover{border-color:var(--accent)}
-.report-tile h4{font-family:var(--display);font-size:14px;margin:0 0 4px;letter-spacing:-.005em}
-.report-tile p{font-size:11.5px;color:var(--faint);margin:0}
-</style>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="logo2.png" />
+  <link rel="apple-touch-icon" href="logo2.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reports — SWL Performance Management</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green:        #0E4C2D;
+      --green-dark:   #0A3B22;
+      --green-deep:   #072818;
+      --green-mid:    #16a34a;
+      --green-lt:     #22c55e;
+      --green-bg:     #f0fdf4;
+      --green-border: #bbf7d0;
+      --green-light:  #f0fdf4;
+      --sage:         #D3DED7;
+      --bg:           #f0f4f8;
+      --surface:      #ffffff;
+      --surface2:     #f8fafc;
+      --border:       #e2e8f0;
+      --border2:      #f1f5f9;
+      --text:         #0f172a;
+      --sub:          #475569;
+      --muted:        #94a3b8;
+      --yellow:       #d97706;
+      --yellow-bg:    #fef3c7;
+      --yellow-border:#fde68a;
+      --red:          #dc2626;
+      --red-bg:       #fee2e2;
+      --purple:       #6d28d9;
+      --purple-bg:    #ede9fe;
+      --white:        #ffffff;
+      --accent:       #d97706;
+      --accent-bg:    #fef3c7;
+      --success:      #16a34a;
+      --success-bg:   #dcfce7;
+      --error:        #dc2626;
+      --error-bg:     #fee2e2;
+      --warning:      #d97706;
+      --warning-bg:   #fef3c7;
+      --info:         #1d4ed8;
+      --info-bg:      #dbeafe;
+      --gray-50:      #f8fafc;
+      --gray-100:     #f1f5f9;
+      --gray-400:     #94a3b8;
+      --gray-500:     #94a3b8;
+      --gray-600:     #475569;
+      --gray-700:     #334155;
+      --gray-900:     #0f172a;
+    }
+
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* ── Nav ── */
+    .topnav { position: fixed; top: 0; left: 0; right: 0; height: 60px; background: var(--green); display: flex; align-items: center; padding: 0 1.5rem; gap: 1.5rem; z-index: 200; box-shadow: 0 2px 12px rgba(7,40,24,.35); }
+    .brand { display: flex; align-items: center; gap: .65rem; text-decoration: none; flex-shrink: 0; }
+    .brand img { height: 40px; max-height: 40px; width: auto; display: block; object-fit: contain; }
+    .brand-name { font-size: 1.05rem; font-weight: 700; color: var(--white); letter-spacing: -0.02em; }
+    .nav-links { display: flex; align-items: center; gap: .15rem; flex: 1; }
+    .nav-link { padding: .35rem .75rem; border-radius: 7px; font-size: .875rem; font-weight: 500; color: rgba(211,222,215,.7); text-decoration: none; transition: background .15s, color .15s; white-space: nowrap; }
+    .nav-link:hover, .nav-link.active { background: rgba(211,222,215,.15); color: #fff; }
+    .nav-link.active { font-weight: 600; }
+    .nav-right { display: flex; align-items: center; gap: .75rem; margin-left: auto; }
+    .user-chip { display: flex; align-items: center; gap: .5rem; padding: .3rem .65rem .3rem .35rem; background: rgba(211,222,215,.12); border: 1px solid rgba(211,222,215,.18); border-radius: 99px; }
+    .user-avatar { width: 26px; height: 26px; border-radius: 50%; background: rgba(211,222,215,.25); color: #fff; display: flex; align-items: center; justify-content: center; font-size: .65rem; font-weight: 800; flex-shrink: 0; }
+    .user-name { font-size: .8125rem; color: rgba(255,255,255,.85); font-weight: 500; }
+    .btn-logout { padding: .35rem .875rem; background: rgba(211,222,215,.1); border: 1px solid rgba(211,222,215,.22); border-radius: 7px; color: rgba(211,222,215,.8); font-size: .8rem; font-weight: 600; cursor: pointer; transition: background .15s; font-family: inherit; }
+    .btn-logout:hover { background: rgba(211,222,215,.2); color: #fff; }
+    .hamburger { display: none; flex-direction: column; gap: 5px; background: none; border: none; cursor: pointer; padding: .5rem; margin-left: auto; }
+    .hamburger span { display: block; width: 22px; height: 2px; background: #fff; border-radius: 99px; }
+    .mobile-menu { display: none; position: fixed; top: 60px; left: 0; right: 0; background: var(--green-dark); padding: .75rem; flex-direction: column; gap: .25rem; z-index: 99; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+    .mobile-menu.open { display: flex; }
+    .mobile-menu .nav-link { display: block; padding: .65rem .875rem; color: rgba(211,222,215,.75); }
+    .mobile-menu .nav-link:hover, .mobile-menu .nav-link.active { background: rgba(211,222,215,.12); color: #fff; }
+    .mobile-divider { height: 1px; background: rgba(211,222,215,.12); margin: .35rem 0; }
+
+    /* ── Layout ── */
+    .page { padding-top: 60px; min-height: 100vh; }
+    .content { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+    /* ── Page Header ── */
+    .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.75rem; }
+    .page-title h1 { font-size: 1.5rem; font-weight: 900; color: var(--text); letter-spacing: -.03em; }
+    .page-title p { font-size: 0.8rem; color: var(--muted); margin-top: 0.2rem; }
+    .header-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .year-select { padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.875rem; background: var(--white); color: var(--gray-900); cursor: pointer; }
+    .btn { padding: 0.5rem 1.125rem; border-radius: 8px; font-size: 0.875rem; font-weight: 600; cursor: pointer; border: none; transition: background 0.15s; }
+    .btn-secondary { background: var(--white); color: var(--gray-900); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--gray-100); }
+
+    /* ── KPI Row ── */
+    .kpi-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; margin-bottom: 1.75rem; background: var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .kpi-card { background: var(--surface); padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: .25rem; }
+    .kpi-icon { font-size: 1.4rem; line-height: 1; }
+    .kpi-label { font-size: .65rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    .kpi-value { font-size: 2rem; font-weight: 900; color: var(--text); line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 0.7rem; color: var(--muted); }
+    .kpi-card.c-done .kpi-value { color: var(--green-mid); }
+    .kpi-card.c-prog .kpi-value { color: var(--yellow); }
+    .kpi-card.c-pend .kpi-value { color: var(--muted); }
+    .kpi-card.c-score .kpi-value { color: var(--info); }
+
+    /* ── Section ── */
+    .section-label { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    .section-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; margin-top: 2rem; }
+    .section-header h3 { font-size: 1rem; font-weight: 800; color: var(--text); letter-spacing: -.02em; }
+    .section-header .section-badge { font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.65rem; border-radius: 99px; background: var(--green-bg); color: var(--green-mid); }
+    .section-divider { height: 1px; background: var(--border); flex: 1; }
+
+    /* ── Two-col / Three-col Grid ── */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+    .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.25rem; margin-bottom: 1.5rem; }
+    .four-col { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 1.25rem; margin-bottom: 1.5rem; }
+    .report-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .report-card h2 { font-size: 0.8rem; font-weight: 800; color: var(--text); margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.5rem; }
+    .report-card.accent-green { border-left: 4px solid var(--green-mid); }
+    .report-card.accent-red   { border-left: 4px solid var(--error); }
+    .report-card.accent-yellow { border-left: 4px solid var(--yellow); }
+    .report-card.accent-blue  { border-left: 4px solid var(--info); }
+
+    /* ── Spotlight cards ── */
+    .spotlight-name { font-size: 1.05rem; font-weight: 800; color: var(--text); margin-bottom: 0.15rem; }
+    .spotlight-dept { font-size: 0.75rem; color: var(--muted); margin-bottom: 0.75rem; }
+    .spotlight-score { font-size: 2.2rem; font-weight: 900; letter-spacing: -.05em; line-height: 1; }
+    .spotlight-score.hi  { color: var(--green-mid); }
+    .spotlight-score.lo  { color: var(--error); }
+    .spotlight-score.mid { color: var(--yellow); }
+    .spotlight-score sub { font-size: 0.9rem; font-weight: 600; opacity: .6; }
+    .spotlight-note { font-size: 0.75rem; color: var(--sub); margin-top: 0.5rem; line-height: 1.5; }
+    .spotlight-label { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 0.75rem; }
+    .spotlight-label.green { color: var(--green-mid); }
+    .spotlight-label.red   { color: var(--error); }
+    .spotlight-label.yellow { color: var(--yellow); }
+    .spotlight-label.blue  { color: var(--info); }
+
+    /* ── Horizontal Bar Chart ── */
+    .bar-chart { display: flex; flex-direction: column; gap: 0.875rem; }
+    .bar-row { display: grid; grid-template-columns: 130px 1fr 48px; align-items: center; gap: 0.75rem; }
+    .bar-row-label { font-size: 0.8125rem; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-track { height: 10px; background: var(--border2); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; background: var(--green); transition: width 0.6s ease; }
+    .bar-fill.done   { background: var(--success); }
+    .bar-fill.prog   { background: var(--accent); }
+    .bar-fill.low    { background: var(--error); }
+    .bar-pct { font-size: 0.8125rem; font-weight: 700; color: var(--gray-600); text-align: right; }
+
+    /* ── Competency dual bar ── */
+    .comp-bar-row { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 0.75rem; margin-bottom: 0.7rem; }
+    .comp-bar-label { font-size: 0.75rem; font-weight: 600; color: var(--text); }
+    .comp-bar-tracks { display: flex; flex-direction: column; gap: 3px; }
+    .comp-dual-track { height: 8px; background: var(--border2); border-radius: 99px; overflow: hidden; position: relative; }
+    .comp-dual-fill { height: 100%; border-radius: 99px; transition: width 0.6s ease; }
+    .comp-dual-fill.self-fill { background: #93c5fd; }
+    .comp-dual-fill.mgr-fill  { background: var(--green); }
+    .comp-bar-score { font-size: 0.7rem; font-weight: 700; color: var(--sub); white-space: nowrap; }
+
+    /* ── Score Distribution ── */
+    .score-dist { display: flex; align-items: flex-end; gap: 0.75rem; height: 140px; }
+    .score-col { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; flex: 1; }
+    .score-bar-wrap { flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+    .score-bar { width: 100%; border-radius: 6px 6px 0 0; transition: height 0.7s cubic-bezier(0.34,1.2,0.64,1); min-height: 4px; }
+    .score-bar.s1 { background: var(--error); }
+    .score-bar.s2 { background: #FF7043; }
+    .score-bar.s3 { background: var(--accent); }
+    .score-bar.s4 { background: #66BB6A; }
+    .score-bar.s5 { background: var(--success); }
+    .score-label { font-size: 0.8125rem; font-weight: 700; color: var(--gray-600); }
+    .score-count { font-size: 0.75rem; color: var(--gray-400); }
+    .score-desc { font-size: 0.65rem; color: var(--gray-400); text-align: center; white-space: nowrap; }
+
+    /* ── Stacked completion bar ── */
+    .stacked-bar-wrap { margin-bottom: 0.5rem; }
+    .stacked-bar { display: flex; height: 22px; border-radius: 8px; overflow: hidden; gap: 2px; }
+    .stacked-seg { height: 100%; transition: width 0.6s ease; }
+    .stacked-seg.done { background: var(--success); }
+    .stacked-seg.prog { background: var(--accent); }
+    .stacked-seg.pend { background: var(--gray-100); border: 1px solid var(--border); }
+    .stacked-legend { display: flex; gap: 1rem; margin-top: 0.5rem; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; color: var(--gray-600); }
+    .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+    /* ── Dept score table ── */
+    .score-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    .score-table th { text-align: left; font-size: .62rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border2); background: var(--surface2); }
+    .score-table td { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--border2); vertical-align: middle; color: var(--sub); }
+    .score-table tr:last-child td { border-bottom: none; }
+    .score-pill { display: inline-flex; align-items: center; padding: 0.2rem 0.6rem; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+    .sp-high { background: var(--success-bg); color: var(--success); }
+    .sp-mid  { background: var(--accent-bg); color: var(--accent); }
+    .sp-low  { background: var(--error-bg); color: var(--error); }
+    .mini-bar-wrap { width: 80px; height: 8px; background: var(--gray-100); border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 0.5rem; }
+    .mini-bar-fill { height: 100%; border-radius: 99px; background: var(--green); }
+
+    /* ── Self-eval voice table ── */
+    .voice-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .voice-table th { text-align: left; font-size: .6rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border2); background: var(--surface2); }
+    .voice-table td { padding: 0.75rem; border-bottom: 1px solid var(--border2); vertical-align: top; color: var(--sub); line-height: 1.5; }
+    .voice-table tr:last-child td { border-bottom: none; }
+    .voice-emp-name { font-weight: 700; color: var(--text); font-size: 0.8125rem; }
+    .voice-dept { font-size: 0.7rem; color: var(--muted); }
+    .voice-text { font-style: italic; color: var(--sub); font-size: 0.78rem; }
+    .self-score-badge { display: inline-flex; align-items: center; padding: 0.15rem 0.55rem; border-radius: 99px; font-size: 0.72rem; font-weight: 800; }
+
+    /* ── Dept intelligence grid ── */
+    .dept-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem; }
+    .dept-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .dept-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+    .dept-card-name { font-size: 0.9rem; font-weight: 800; color: var(--text); }
+    .dept-card-score { font-size: 1.4rem; font-weight: 900; letter-spacing: -.04em; }
+    .dept-card-score.hi  { color: var(--green-mid); }
+    .dept-card-score.mid { color: var(--yellow); }
+    .dept-card-score.lo  { color: var(--error); }
+    .dept-card-meta { font-size: 0.7rem; color: var(--muted); margin-bottom: 0.75rem; }
+    .dept-insight { font-size: 0.75rem; color: var(--sub); display: flex; gap: 0.4rem; align-items: flex-start; margin-bottom: 0.35rem; }
+    .dept-insight-icon { flex-shrink: 0; margin-top: 0.1rem; }
+    .dept-prog-bar { height: 6px; background: var(--border2); border-radius: 99px; overflow: hidden; margin-top: 0.75rem; }
+    .dept-prog-fill { height: 100%; border-radius: 99px; background: var(--green); transition: width .5s; }
+
+    /* ── Compensation summary table ── */
+    .comp-sum-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    .comp-sum-table th { text-align: left; font-size: .62rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border2); background: var(--surface2); white-space: nowrap; }
+    .comp-sum-table td { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--border2); vertical-align: middle; color: var(--sub); }
+    .comp-sum-table tr:last-child td { border-bottom: none; }
+    .type-badge { display: inline-flex; padding: 0.15rem 0.55rem; border-radius: 99px; font-size: 0.7rem; font-weight: 700; background: var(--green-light); color: var(--green-dark); }
+
+    /* ── Goal status section ── */
+    .goal-donut-row { display: flex; align-items: center; gap: 2rem; }
+    .donut-wrap { position: relative; width: 120px; height: 120px; flex-shrink: 0; }
+    .donut-svg { transform: rotate(-90deg); }
+    .donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .donut-pct { font-size: 1.375rem; font-weight: 800; color: var(--green-dark); line-height: 1; }
+    .donut-lbl { font-size: 0.65rem; color: var(--gray-400); font-weight: 600; }
+    .goal-legend { display: flex; flex-direction: column; gap: 0.6rem; flex: 1; }
+    .gl-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.8125rem; }
+    .gl-dot-label { display: flex; align-items: center; gap: 0.5rem; }
+    .gl-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+    .gl-count { font-weight: 700; color: var(--gray-900); }
+
+    /* ── Game plan ── */
+    .plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+    .plan-item { display: flex; gap: 0.875rem; padding: 1rem; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; }
+    .plan-num { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 900; flex-shrink: 0; margin-top: 0.1rem; }
+    .plan-num.hi  { background: var(--green-bg); color: var(--green-mid); }
+    .plan-num.lo  { background: var(--red-bg); color: var(--error); }
+    .plan-num.mid { background: var(--yellow-bg); color: var(--yellow); }
+    .plan-title { font-size: 0.8125rem; font-weight: 700; color: var(--text); margin-bottom: 0.3rem; }
+    .plan-body  { font-size: 0.75rem; color: var(--sub); line-height: 1.55; }
+
+    /* ── Print cover ── */
+    .print-cover { display: none; }
+    @media print {
+      .print-cover { display: block; text-align: center; padding: 3rem 2rem; border-bottom: 3px solid #0E4C2D; margin-bottom: 2rem; page-break-after: always; }
+      .print-cover h1 { font-size: 2rem; font-weight: 900; color: #0E4C2D; }
+      .print-cover p  { color: #475569; margin-top: 0.5rem; }
+    }
+
+    /* ── Empty / Loading ── */
+    .empty-block { text-align: center; padding: 2rem 1rem; color: var(--gray-400); font-size: 0.875rem; }
+    .loading { display: flex; align-items: center; justify-content: center; padding: 3rem; gap: 0.75rem; color: var(--gray-400); }
+    .spinner { width: 20px; height: 20px; border: 2px solid var(--border); border-top-color: var(--green); border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Toast ── */
+    .toast-wrap { position: fixed; bottom: 1.5rem; right: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; z-index: 9999; }
+    .toast { padding: 0.875rem 1.125rem; border-radius: 10px; font-size: 0.875rem; font-weight: 500; color: var(--white); max-width: 320px; box-shadow: 0 4px 16px rgba(0,0,0,0.20); animation: slideIn 0.25s ease; }
+    .toast.success { background: var(--success); }
+    .toast.error   { background: var(--error); }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    @media (max-width: 1024px) { .kpi-row { grid-template-columns: repeat(3, 1fr); } .three-col { grid-template-columns: 1fr 1fr; } .four-col { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 900px)  { .two-col { grid-template-columns: 1fr; } .plan-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 768px) {
+      .nav-links, .nav-right { display: none; }
+      .hamburger { display: flex; }
+      .content { padding: 1.5rem 1rem; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .bar-row { grid-template-columns: 90px 1fr 40px; }
+      .three-col { grid-template-columns: 1fr; }
+      .comp-bar-row { grid-template-columns: 110px 1fr; }
+    }
+    @media (max-width: 480px) { .kpi-row { grid-template-columns: 1fr 1fr; } }
+
+    @media print {
+      .topnav, .hamburger, .mobile-menu, .header-actions, .toast-wrap { display: none !important; }
+      .page { padding-top: 0; }
+      body { background: white; }
+      .report-card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
+      .dept-card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
+      .two-col, .three-col, .four-col, .plan-grid { break-inside: avoid; }
+    }
+
+    /* ── Admin Section Nav ── */
+    .admin-section-nav {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 1.75rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .sec-nav-btn {
+      flex: 1;
+      background: none;
+      border: none;
+      border-right: 1px solid var(--border);
+      padding: .75rem 1rem;
+      font-size: .8125rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background .15s, color .15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .2rem;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+    .sec-nav-btn:last-child { border-right: none; }
+    .sec-nav-btn:hover { background: var(--surface2); color: var(--text); }
+    .sec-nav-btn.active { background: var(--green); color: #fff; }
+    .sec-nav-btn .snb-icon { font-size: 1.1rem; }
+    .sec-nav-btn .snb-count {
+      font-size: .65rem;
+      font-weight: 700;
+      padding: .1rem .4rem;
+      border-radius: 99px;
+      background: rgba(255,255,255,.2);
+      display: none;
+    }
+    .sec-nav-btn.active .snb-count { display: inline; }
+
+    /* ── Report tab visibility ── */
+    /* Default: all tabs visible (non-admin). Admin JS adds .admin-tabs-enabled to #report-body which hides non-active tabs. */
+    .report-tab { display: block; }
+    #report-body.admin-tabs-enabled .report-tab { display: none; }
+    #report-body.admin-tabs-enabled .report-tab.active { display: block; }
+
+    /* ── Clickable KPI cards ── */
+    .kpi-card.is-clickable { cursor: pointer; transition: box-shadow .15s, transform .1s; }
+    .kpi-card.is-clickable:hover { box-shadow: 0 4px 16px rgba(0,0,0,.1); transform: translateY(-1px); }
+
+    /* ── Drawer ── */
+    .rpt-drawer-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.45);
+      z-index: 500;
+      opacity: 0; pointer-events: none;
+      transition: opacity .2s;
+    }
+    .rpt-drawer-overlay.open { opacity: 1; pointer-events: all; }
+    .rpt-drawer {
+      position: fixed; top: 0; right: 0; bottom: 0;
+      width: min(520px, 100vw);
+      background: var(--surface);
+      box-shadow: -4px 0 32px rgba(0,0,0,.18);
+      transform: translateX(100%);
+      transition: transform .25s cubic-bezier(.4,0,.2,1);
+      display: flex; flex-direction: column;
+      z-index: 501;
+    }
+    .rpt-drawer-overlay.open .rpt-drawer { transform: translateX(0); }
+    .rpt-drawer-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0;
+      background: var(--surface); z-index: 1;
+    }
+    .rpt-drawer-title { font-size: 1rem; font-weight: 800; color: var(--text); }
+    .rpt-drawer-close {
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: 1.25rem; line-height: 1;
+      padding: .3rem .5rem; border-radius: 6px; font-family: inherit;
+    }
+    .rpt-drawer-close:hover { background: var(--surface2); color: var(--text); }
+    .rpt-drawer-body { padding: 1.5rem; overflow-y: auto; flex: 1; }
+    .rpt-drawer-section { margin-bottom: 1.5rem; }
+    .rpt-drawer-section-title {
+      font-size: .65rem; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .08em;
+      margin-bottom: .75rem;
+    }
+    .rpt-stat-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: .5rem 0; border-bottom: 1px solid var(--border2);
+      font-size: .875rem;
+    }
+    .rpt-stat-row:last-child { border-bottom: none; }
+    .rpt-stat-key { color: var(--sub); }
+    .rpt-stat-val { font-weight: 700; color: var(--text); }
+  </style>
 </head>
 <body>
 
-<div class="app">
-  <aside class="side" id="sidebar"></aside>
+<header class="topnav">
+  <a href="dashboard.html" class="brand">
+    <img src="logo2.png" alt="SouthWest Landscape" style="height:40px;width:auto;display:block;object-fit:contain;" />
+  </a>
+  <nav class="nav-links">
+    <a class="nav-link" id="nav-dashboard" href="dashboard.html">Dashboard</a>
+    <a class="nav-link" href="reviews.html">Reviews</a>
+    <a class="nav-link active" href="reports.html">Reports</a>
+    <a class="nav-link" id="nav-safety" href="safety.html" style="display:none">Safety</a>
+    <a class="nav-link" id="nav-retention" href="retention.html" style="display:none">Retention</a>
+    <a class="nav-link" id="nav-admin" href="adminemployees.html" style="display:none">Administration</a>
+  </nav>
+  <div class="nav-right">
+    <div class="user-chip">
+      <div class="user-avatar" id="user-avatar"></div>
+      <span class="user-name" id="user-name"></span>
+    </div>
+    <button class="btn-logout" id="logout-btn">Sign out</button>
+  </div>
+  <button class="hamburger" id="hamburger" aria-label="Open menu">
+    <span></span><span></span><span></span>
+  </button>
+</header>
 
-  <div class="main" id="main" data-theme="light">
-    <header class="bar">
-      <div><h1 id="page-title">Reports</h1></div>
-      <div style="display:flex;align-items:center;gap:18px">
-        <div class="toggle">
-          <button class="on" data-t="light" type="button">Light</button>
-          <button data-t="dark" type="button">Dark</button>
-        </div>
-        <div class="s" id="header-date"></div>
+<nav class="mobile-menu" id="mobile-menu">
+  <a class="nav-link" href="dashboard.html">Dashboard</a>
+  <a class="nav-link" href="reviews.html">Reviews</a>
+  <a class="nav-link active" href="reports.html">Reports</a>
+  <a class="nav-link" id="mobile-nav-safety" href="safety.html" style="display:none">Safety</a>
+  <a class="nav-link" id="mobile-nav-retention" href="retention.html" style="display:none">Retention</a>
+  <a class="nav-link" id="mobile-nav-admin" href="adminemployees.html" style="display:none">Administration</a>
+  <div class="mobile-divider"></div>
+  <button class="btn-logout" id="logout-btn-mobile">Sign out</button>
+</nav>
+
+<div class="page">
+  <div class="content">
+
+    <!-- Print Cover (visible only when printing) -->
+    <div class="print-cover">
+      <div style="font-size:0.8rem;font-weight:700;color:#16a34a;text-transform:uppercase;letter-spacing:.1em;margin-bottom:0.5rem">Southwest Landscape</div>
+      <h1 id="print-cover-title">Annual Performance Report</h1>
+      <p id="print-cover-sub">Confidential · Executive Summary</p>
+      <p style="margin-top:0.35rem;font-size:0.8rem;color:#94a3b8" id="print-cover-date"></p>
+    </div>
+
+    <div class="page-header">
+      <div class="page-title">
+        <h1>Performance Reports</h1>
+        <p id="reports-scope-note">Cycle-level analytics across reviews and goals.</p>
       </div>
-    </header>
+      <div class="header-actions">
+        <select class="year-select" id="year-select"></select>
+        <button class="btn btn-secondary" onclick="window.print()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="display:inline;vertical-align:middle;margin-right:4px"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Print / Export
+        </button>
+      </div>
+    </div>
 
-    <section class="view">
+    <div id="loading-state" class="loading"><div class="spinner"></div> Loading report data…</div>
 
-      <!-- MENU -->
-      <div id="menu-view">
-        <p class="dim" style="margin-bottom:16px">Nothing renders until you pick a report.</p>
-        <div class="report-menu" id="report-tiles"></div>
+    <div id="report-body" style="display:none">
+
+      <!-- Admin section nav — injected by JS when isAdmin -->
+      <div id="admin-section-nav-wrap"></div>
+
+      <!-- ── TAB: Performance ── -->
+      <div id="tab-performance" class="report-tab active">
+
+      <!-- ── KPI Row ── -->
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-icon">👥</div>
+          <div class="kpi-label">Total Employees</div>
+          <div class="kpi-value" id="kpi-emps">0</div>
+          <div class="kpi-sub">Active headcount</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">📋</div>
+          <div class="kpi-label">Total Reviews</div>
+          <div class="kpi-value" id="kpi-total">0</div>
+          <div class="kpi-sub" id="kpi-total-sub">Review cycle</div>
+        </div>
+        <div class="kpi-card c-done">
+          <div class="kpi-icon">✅</div>
+          <div class="kpi-label">Completed</div>
+          <div class="kpi-value" id="kpi-done">0</div>
+          <div class="kpi-sub" id="kpi-done-sub">—% completion rate</div>
+        </div>
+        <div class="kpi-card c-score">
+          <div class="kpi-icon">⭐</div>
+          <div class="kpi-label">Avg Score</div>
+          <div class="kpi-value" id="kpi-score">—</div>
+          <div class="kpi-sub">Finalized reviews</div>
+        </div>
+        <div class="kpi-card c-prog">
+          <div class="kpi-icon">🎯</div>
+          <div class="kpi-label">Active Goals</div>
+          <div class="kpi-value" id="kpi-goals">0</div>
+          <div class="kpi-sub" id="kpi-goals-sub">—% on track</div>
+        </div>
       </div>
 
-      <!-- REPORT VIEW -->
-      <div id="report-view" hidden>
-        <div class="acts">
-          <button class="gh" id="back-btn" type="button">&larr; All reports</button>
-          <button class="gh" id="print-btn" type="button">Print</button>
-          <button class="gh" id="export-btn" type="button">Export CSV</button>
+      <!-- ── Cycle overview bar ── -->
+      <div class="report-card" style="margin-bottom:1.5rem">
+        <h2>
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          <span id="report-cycle-title">Review Cycle Overview</span>
+        </h2>
+        <div class="stacked-bar-wrap">
+          <div class="stacked-bar" id="stacked-bar"></div>
         </div>
-        <div class="card" id="range-bar" style="margin-bottom:16px">
-          <div class="card-body" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
-            <div class="field" style="margin:0">
-              <label class="f-lab" for="range-start">From</label>
-              <input class="f-in" id="range-start" type="date">
-            </div>
-            <div class="field" style="margin:0">
-              <label class="f-lab" for="range-end">To</label>
-              <input class="f-in" id="range-end" type="date">
-            </div>
-            <button class="gh solid" id="apply-range-btn" type="button">Apply</button>
-            <div class="field" id="report-emp-field" style="margin:0" hidden>
-              <label class="f-lab" for="report-emp-select">Employee</label>
-              <select class="f-in" id="report-emp-select"><option value="">Choose an employee…</option></select>
-            </div>
-            <div class="field" id="report-mgr-field" style="margin:0" hidden>
-              <label class="f-lab" for="report-mgr-select">Manager / supervisor</label>
-              <select class="f-in" id="report-mgr-select"><option value="">All managers</option></select>
-            </div>
+        <div class="stacked-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--success)"></div><span id="legend-done">Completed (0)</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div><span id="legend-prog">In Progress (0)</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--gray-100);border:1px solid var(--border)"></div><span id="legend-pend">Not Started (0)</span></div>
+        </div>
+      </div>
+
+      <!-- ── SECTION: Performance Spotlight ── -->
+      <div class="section-header">
+        <h3>Performance Spotlight</h3>
+        <div class="section-badge">Finalized Reviews Only</div>
+        <div class="section-divider"></div>
+      </div>
+
+      <div class="four-col" id="spotlight-grid">
+        <!-- populated by JS -->
+      </div>
+
+      <!-- ── SECTION: Competency Breakdown ── -->
+      <div class="section-header">
+        <h3>Competency Breakdown</h3>
+        <div class="section-badge">Self vs. Manager Ratings</div>
+        <div class="section-divider"></div>
+      </div>
+
+      <div class="report-card" style="margin-bottom:1.5rem">
+        <h2>
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Organization-Wide Competency Averages
+          <span style="font-size:0.7rem;font-weight:400;color:var(--muted);margin-left:0.5rem">Scale: 1 – 5</span>
+        </h2>
+        <div style="display:flex;gap:1.25rem;margin-bottom:1rem;flex-wrap:wrap">
+          <div class="legend-item"><div class="legend-dot" style="background:#93c5fd"></div><span>Self Evaluation</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div><span>Manager Rating</span></div>
+        </div>
+        <div id="competency-chart"><div class="empty-block">No completed reviews yet</div></div>
+        <div id="comp-insight-row" style="display:none;margin-top:1.25rem;display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+          <div style="background:var(--green-bg);border:1px solid var(--green-border);border-radius:8px;padding:0.875rem">
+            <div style="font-size:0.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--green-mid);margin-bottom:0.35rem">Org Strength</div>
+            <div id="comp-strength-name" style="font-size:0.9rem;font-weight:800;color:var(--green-dark)">—</div>
+            <div id="comp-strength-score" style="font-size:0.75rem;color:var(--sub)">Avg mgr rating</div>
+          </div>
+          <div style="background:var(--yellow-bg);border:1px solid var(--yellow-border);border-radius:8px;padding:0.875rem">
+            <div style="font-size:0.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--yellow);margin-bottom:0.35rem">Focus Area</div>
+            <div id="comp-focus-name" style="font-size:0.9rem;font-weight:800;color:var(--gray-900)">—</div>
+            <div id="comp-focus-score" style="font-size:0.75rem;color:var(--sub)">Lowest avg mgr rating</div>
           </div>
         </div>
-        <div id="report-body"></div>
       </div>
-    </section>
+
+      <!-- ── SECTION: Dept completion + Branch ── -->
+      <div class="section-header">
+        <h3>Completion by Group</h3>
+        <div class="section-divider"></div>
+      </div>
+
+      <div class="two-col">
+        <div class="report-card">
+          <h2>
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Completion by Department
+          </h2>
+          <div class="bar-chart" id="dept-chart"><div class="empty-block">No data</div></div>
+        </div>
+        <div class="report-card">
+          <h2>
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            Completion by Branch
+          </h2>
+          <div class="bar-chart" id="branch-chart"><div class="empty-block">No data</div></div>
+        </div>
+      </div>
+
+      <!-- ── Score distribution + Avg score by dept ── -->
+      <div class="two-col">
+        <div class="report-card">
+          <h2>
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Performance Score Distribution
+          </h2>
+          <div class="score-dist" id="score-dist">
+            <div class="empty-block" style="flex:1">No completed reviews yet</div>
+          </div>
+          <div style="text-align:center;margin-top:0.75rem;font-size:0.75rem;color:var(--gray-400)" id="score-dist-note"></div>
+        </div>
+        <div class="report-card">
+          <h2>
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+            Average Score by Department
+          </h2>
+          <table class="score-table">
+            <thead><tr><th>Department</th><th>Avg Score</th><th>Reviews</th></tr></thead>
+            <tbody id="dept-score-tbody"><tr><td colspan="3" class="empty-block">No data</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      </div><!-- /tab-performance -->
+
+      <!-- ── TAB: People ── -->
+      <div id="tab-people" class="report-tab">
+
+      <!-- ── SECTION: Employee Voice ── -->
+      <div class="section-header">
+        <h3>Employee Voice — Self-Evaluations</h3>
+        <div class="section-badge">What employees said about themselves</div>
+        <div class="section-divider"></div>
+      </div>
+
+      <!-- Self vs mgr alignment overview -->
+      <div class="two-col" id="self-align-row">
+        <!-- populated by JS -->
+      </div>
+
+      <!-- Self-eval answers table -->
+      <div class="report-card" style="margin-bottom:1.5rem">
+        <h2>
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Self-Evaluation Responses
+        </h2>
+        <div style="overflow-x:auto">
+          <table class="voice-table" id="voice-table">
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Self Score</th>
+                <th>Mgr Score</th>
+                <th>Gap</th>
+                <th>Major Achievements (Q1)</th>
+                <th>Key Challenges (Q2)</th>
+                <th>Support Needed (Q4)</th>
+              </tr>
+            </thead>
+            <tbody id="voice-tbody"><tr><td colspan="7" class="empty-block">No submitted self-evaluations yet</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── SECTION: Department Intelligence ── -->
+      <div class="section-header">
+        <h3>Department Intelligence</h3>
+        <div class="section-badge">Per-Division Deep Dive</div>
+        <div class="section-divider"></div>
+      </div>
+
+      <div class="dept-grid" id="dept-intel-grid">
+        <!-- populated by JS -->
+      </div>
+
+      </div><!-- /tab-people -->
+
+      <!-- ── TAB: Financials ── -->
+      <div id="tab-financials" class="report-tab">
+
+      <!-- ── Payroll Impact ── -->
+      <div class="section-header">
+        <h3>Payroll Impact</h3>
+        <div class="section-badge">Current vs. Approved</div>
+        <div class="section-divider"></div>
+      </div>
+
+      <!-- Summary KPI strip -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);border-radius:12px;overflow:hidden;margin-bottom:1.5rem;box-shadow:0 1px 3px rgba(0,0,0,.06)">
+        <div class="kpi-card">
+          <div class="kpi-label">Current Total Payroll</div>
+          <div class="kpi-value" id="pr-current" style="font-size:1.5rem;color:var(--text)">—</div>
+          <div class="kpi-sub" id="pr-current-sub">All active employees (annualized)</div>
+        </div>
+        <div class="kpi-card c-done">
+          <div class="kpi-label">Approved New Payroll</div>
+          <div class="kpi-value" id="pr-new" style="font-size:1.5rem">—</div>
+          <div class="kpi-sub" id="pr-new-sub">After approved increases</div>
+        </div>
+        <div class="kpi-card c-score">
+          <div class="kpi-label">Total Payroll Increase</div>
+          <div class="kpi-value" id="pr-diff" style="font-size:1.5rem">—</div>
+          <div class="kpi-sub" id="pr-diff-pct">—% increase</div>
+        </div>
+        <div class="kpi-card c-prog">
+          <div class="kpi-label">Approvals Pending</div>
+          <div class="kpi-value" id="pr-pending" style="font-size:1.5rem">0</div>
+          <div class="kpi-sub">Reviews finalized, raise not yet set</div>
+        </div>
+      </div>
+
+      <!-- Per-employee breakdown table -->
+      <div class="report-card" style="margin-bottom:1.5rem">
+        <h2>
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          Employee Payroll Breakdown
+        </h2>
+        <div style="overflow-x:auto">
+          <table class="comp-sum-table">
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Dept</th>
+                <th>Pay Type</th>
+                <th>Current Rate</th>
+                <th>Current Annual</th>
+                <th>New Rate</th>
+                <th>New Annual</th>
+                <th>$ Increase</th>
+                <th>% Increase</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="payroll-tbody">
+              <tr><td colspan="10" class="empty-block">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="payroll-foot" style="display:none;padding:.75rem 1rem;background:var(--surface2);border-top:1px solid var(--border);font-size:.78rem;display:flex;gap:2rem;flex-wrap:wrap">
+          <span><strong>Current Total:</strong> <span id="pr-foot-current">—</span></span>
+          <span><strong>New Total:</strong> <span id="pr-foot-new">—</span></span>
+          <span><strong>Difference:</strong> <span id="pr-foot-diff" style="color:var(--green-mid);font-weight:700">—</span></span>
+        </div>
+      </div>
+
+      <!-- ── Compensation summary ── -->
+      <div class="section-header">
+        <h3>Compensation Changes</h3>
+        <div class="section-badge"><span id="comp-year-label">Year</span></div>
+        <div class="section-divider"></div>
+      </div>
+
+      <div class="report-card" style="margin-bottom:1.5rem">
+        <h2>
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          Compensation Changes
+        </h2>
+        <div id="comp-kpi-row" style="display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.25rem">
+          <div class="kpi-card" style="padding:1rem">
+            <div class="kpi-label">Total Events</div>
+            <div class="kpi-value" id="comp-total" style="font-size:1.5rem">0</div>
+          </div>
+          <div class="kpi-card" style="padding:1rem">
+            <div class="kpi-label">Avg Increase %</div>
+            <div class="kpi-value" id="comp-avg-pct" style="font-size:1.5rem">—</div>
+          </div>
+          <div class="kpi-card" style="padding:1rem">
+            <div class="kpi-label">Total $ Added</div>
+            <div class="kpi-value" id="comp-total-dollar" style="font-size:1.5rem">$0</div>
+          </div>
+          <div class="kpi-card" style="padding:1rem">
+            <div class="kpi-label">Promotions</div>
+            <div class="kpi-value" id="comp-promotions" style="font-size:1.5rem">0</div>
+          </div>
+        </div>
+        <div class="section-label">Recent Changes</div>
+        <div style="overflow-x:auto">
+          <table class="comp-sum-table">
+            <thead><tr><th>Employee</th><th>Type</th><th>Old Rate</th><th>New Rate</th><th>Change %</th><th>Effective Date</th><th>Notes</th></tr></thead>
+            <tbody id="comp-tbody"><tr><td colspan="7" class="empty-block">No compensation records for this year</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      </div><!-- /tab-financials -->
+
+      <!-- ── TAB: Manager Feedback ── -->
+      <div id="tab-mgr-feedback" class="report-tab">
+
+      <!-- ── SECTION: Manager Feedback (Upward) ── -->
+      <div class="section-header">
+        <h3>Manager Feedback &amp; Coaching</h3>
+        <div class="section-badge">Upward Feedback from Employees</div>
+        <div class="section-divider"></div>
+      </div>
+
+      <!-- KPI strip -->
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border-radius:12px;overflow:hidden;margin-bottom:1.5rem;box-shadow:0 1px 3px rgba(0,0,0,.06)">
+        <div class="kpi-card">
+          <div class="kpi-label">Responses Submitted</div>
+          <div class="kpi-value" id="mfb-count" style="font-size:1.5rem">0</div>
+          <div class="kpi-sub">Employees who rated their manager</div>
+        </div>
+        <div class="kpi-card c-done">
+          <div class="kpi-label">Avg Manager Rating</div>
+          <div class="kpi-value" id="mfb-avg" style="font-size:1.5rem">—</div>
+          <div class="kpi-sub">Out of 5.0</div>
+        </div>
+        <div class="kpi-card c-score">
+          <div class="kpi-label">Managers Reviewed</div>
+          <div class="kpi-value" id="mfb-mgr-count" style="font-size:1.5rem">0</div>
+          <div class="kpi-sub">Unique managers with feedback</div>
+        </div>
+      </div>
+
+      <!-- Per-manager breakdown -->
+      <div id="mfb-mgr-grid" style="display:flex;flex-direction:column;gap:1rem;margin-bottom:2rem">
+        <!-- populated by JS -->
+      </div>
+
+      </div><!-- /tab-mgr-feedback -->
+
+      <!-- ── TAB: Planning ── -->
+      <div id="tab-planning" class="report-tab">
+
+      <!-- ── SECTION: Forward-Looking Game Plan ── -->
+      <div class="section-header">
+        <h3>Forward-Looking Game Plan</h3>
+        <div class="section-badge">Priorities for Next Cycle</div>
+        <div class="section-divider"></div>
+      </div>
+
+      <div id="gameplan-grid" class="plan-grid">
+        <!-- populated by JS -->
+      </div>
+
+      <!-- ── Goal progress ── -->
+      <div class="section-header">
+        <h3>Goal Progress</h3>
+        <div class="section-divider"></div>
+      </div>
+
+      <div class="two-col">
+        <div class="report-card">
+          <h2>
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+            Goal Status Breakdown
+          </h2>
+          <div class="goal-donut-row" id="goal-donut-row">
+            <div class="empty-block" style="flex:1">No goals data</div>
+          </div>
+        </div>
+        <div class="report-card">
+          <h2>
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h14"/></svg>
+            Goals by Category
+          </h2>
+          <div class="bar-chart" id="goal-cat-chart"><div class="empty-block">No goals data</div></div>
+        </div>
+      </div>
+
+      </div><!-- /tab-planning -->
+
+    </div><!-- /report-body -->
+  </div>
+</div>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<!-- Drawer (admin only) -->
+<div class="rpt-drawer-overlay" id="rpt-drawer-overlay">
+  <div class="rpt-drawer" id="rpt-drawer">
+    <div class="rpt-drawer-head">
+      <div class="rpt-drawer-title" id="rpt-drawer-title">Detail</div>
+      <button class="rpt-drawer-close" id="rpt-drawer-close">✕</button>
+    </div>
+    <div class="rpt-drawer-body" id="rpt-drawer-body"></div>
   </div>
 </div>
 
 <script type="module">
-import { requireAuth } from './auth.js';
-import { initShell, formatDate, showToast } from './app.js';
-import { db } from './firebaseconfig.js';
-import {
-  collection, collectionGroup, getDocs, doc, updateDoc, deleteDoc, serverTimestamp,
-} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+  import { initializeApp }    from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+  import { getAuth, signOut, onAuthStateChanged }
+                               from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+  import { getFirestore, collection, getDocs, query, where }
+                               from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-const profile = await requireAuth();
-if (!profile) throw new Error('not authenticated');
-initShell('reports', profile);
-
-document.getElementById('header-date').textContent =
-  new Date().toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
-
-const REPORTS = [
-  { key: 'turnover', title: 'Turnover', desc: 'Rate by division, department, tenure band; retention' },
-  { key: 'er', title: 'Employee relations', desc: 'Case volume, type mix, time to close' },
-  { key: 'discipline', title: 'Disciplinary actions', desc: 'Rate per 100 by division, repeat individuals' },
-  { key: 'attendance', title: 'Attendance', desc: 'Occurrences by type, division, weekday' },
-  { key: 'safety', title: 'Safety and cost', desc: 'Cost by type, incident rankings' },
-  { key: 'compliance', title: 'Policy compliance', desc: 'Current snapshot — missing by document' },
-  { key: 'reviews', title: 'New hires and reviews', desc: 'Onboarding volume, overdue reviews' },
-  { key: 'applicants', title: 'Applicants', desc: 'Pipeline funnel, outcomes, source, and role applied for' },
-  { key: 'timetofill', title: 'Time to fill', desc: 'Days open, days to fill by role and division' },
-  { key: 'recurring', title: 'Recurring issues', desc: 'Employees showing up across multiple modules' },
-  { key: 'output', title: 'Team output', desc: 'Completed work by person, from the activity log' },
-  { key: 'tolls', title: 'Toll charges', desc: 'Total toll spend, business vs. personal split' },
-  { key: 'tollsdue', title: 'Toll amount due', desc: 'Minimal — total owed to the toll agency, business charges only' },
-  { key: 'tollsafterhours', title: 'After-hours toll charges', desc: 'Business hours vs. after hours, by employee, in date/time order' },
-  { key: 'tollsbyemployee', title: 'Toll charges by employee', desc: 'Full charge history for one employee — mark business/personal, print or export' },
-];
-
-document.getElementById('report-tiles').innerHTML = REPORTS.map((r) => `
-  <button class="report-tile" data-key="${r.key}" type="button">
-    <h4>${r.title}</h4>
-    <p>${r.desc}</p>
-  </button>
-`).join('');
-
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str ?? '';
-  return div.innerHTML;
-}
-
-let data = {}; // lazy-loaded collections cache
-async function ensureLoaded(names) {
-  for (const name of names) {
-    if (!data[name]) {
-      const snap = await getDocs(collection(db, name));
-      let rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      // Test employees (flagged in the roster for QA/demo use) never count
-      // toward any report — same reasoning as excluding them from the
-      // dashboard's headcount.
-      if (name === 'employees') rows = rows.filter((e) => !e.is_test);
-      // Entered-in-error incidents stay in Firestore for audit, but never
-      // count toward Safety's numbers — same reasoning as excluding test
-      // employees above.
-      if (name === 'incidents') rows = rows.filter((i) => !i.voided);
-      if (name === 'attendance') rows = rows.filter((a) => !a.voided);
-      data[name] = rows;
-    }
-  }
-}
-
-function rangeDates() {
-  return {
-    start: document.getElementById('range-start').value,
-    end: document.getElementById('range-end').value,
+  const firebaseConfig = {
+    apiKey: "AIzaSyA6XJoxNAuNX0LN21WxBLS7cMbY3LJCri0",
+    authDomain: "swl-pms.firebaseapp.com",
+    projectId: "swl-pms",
+    storageBucket: "swl-pms.firebasestorage.app",
+    messagingSenderId: "465838605580",
+    appId: "1:465838605580:web:c3322da1833f219725b529"
   };
-}
-function inRange(dateStr, { start, end }) {
-  if (!dateStr) return false;
-  if (start && dateStr < start) return false;
-  if (end && dateStr > end) return false;
-  return true;
-}
 
-// The period immediately before the selected range, same length — lets a
-// quarter (or any custom range) compare against the one before it without
-// a separate "quarter" picker.
-function previousRange({ start, end }) {
-  if (!start || !end) return null;
-  const s = new Date(start + 'T00:00:00'), e = new Date(end + 'T00:00:00');
-  const days = Math.round((e - s) / 86400000) + 1;
-  const prevEnd = new Date(s.getTime() - 86400000);
-  const prevStart = new Date(prevEnd.getTime() - (days - 1) * 86400000);
-  return { start: prevStart.toISOString().slice(0, 10), end: prevEnd.toISOString().slice(0, 10) };
-}
-function tsToDateStr(ts) {
-  return ts?.seconds ? new Date(ts.seconds * 1000).toISOString().slice(0, 10) : null;
-}
-function daysBetween(a, b) { return Math.round((a - b) / 86400000); }
-function formatMonthLabel(ym) {
-  if (!ym || ym === 'Unknown') return 'Unknown';
-  const [y, m] = ym.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-}
+  const app  = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db   = getFirestore(app);
 
-function topN(counts, n = 6) {
-  return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, n);
-}
-function rankHtml(pairs, emptyMsg) {
-  if (!pairs.length) return `<div class="card-body dim">${emptyMsg}</div>`;
-  const max = pairs[0][1] || 1;
-  return pairs.map(([label, count]) => `
-    <div class="rowbar">
-      <div class="l">${label}</div>
-      <div class="trk"><i style="width:${(count / max) * 100}%"></i></div>
-      <div class="mono" style="text-align:right">${count}</div>
-    </div>
-  `).join('');
-}
-// Same bars as rankHtml, but for pairs in a fixed logical order (tenure
-// bands, chronological months) rather than pre-sorted by count -- rankHtml
-// assumes the first pair is the max for the bar-width math, which is only
-// true for topN()'s count-sorted output.
-function rankHtmlOrdered(pairs, emptyMsg) {
-  if (!pairs.length) return `<div class="card-body dim">${emptyMsg}</div>`;
-  const max = Math.max(1, ...pairs.map(([, count]) => count));
-  return pairs.map(([label, count]) => `
-    <div class="rowbar">
-      <div class="l">${label}</div>
-      <div class="trk"><i style="width:${(count / max) * 100}%"></i></div>
-      <div class="mono" style="text-align:right">${count}</div>
-    </div>
-  `).join('');
-}
+  let selectedYear    = new Date().getFullYear();
+  let currentEmployee = null;
 
-let currentKey = null;
-let lastCsv = [['No data']];
+  const COMPETENCIES = [
+    { key: 'technical',     label: 'Technical Skills' },
+    { key: 'quality',       label: 'Quality of Work' },
+    { key: 'productivity',  label: 'Productivity & Efficiency' },
+    { key: 'reliability',   label: 'Reliability & Attendance' },
+    { key: 'communication', label: 'Communication' },
+    { key: 'teamwork',      label: 'Teamwork & Collaboration' },
+    { key: 'safety',        label: 'Safety Compliance' },
+  ];
 
-document.querySelectorAll('.report-tile').forEach((btn) => {
-  btn.addEventListener('click', () => openReport(btn.dataset.key));
-});
-document.getElementById('back-btn').addEventListener('click', () => {
-  document.getElementById('menu-view').hidden = false;
-  document.getElementById('report-view').hidden = true;
-  document.getElementById('page-title').textContent = 'Reports';
-});
-document.getElementById('print-btn').addEventListener('click', () => window.print());
-document.getElementById('apply-range-btn').addEventListener('click', () => renderReport(currentKey));
-document.getElementById('report-emp-select').addEventListener('change', () => renderReport(currentKey));
-document.getElementById('report-mgr-select').addEventListener('change', () => renderReport(currentKey));
-document.getElementById('export-btn').addEventListener('click', () => {
-  const csv = lastCsv.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-  const blob = new Blob([csv], { type: 'text/csv' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${currentKey}-report-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-});
+  // ── Helpers ──────────────────────────────────────────────────────────────
 
-async function openReport(key) {
-  currentKey = key;
-  const yearStart = `${new Date().getFullYear()}-01-01`;
-  const today = new Date().toISOString().slice(0, 10);
-  document.getElementById('range-start').value = yearStart;
-  document.getElementById('range-end').value = today;
-  document.getElementById('menu-view').hidden = true;
-  document.getElementById('report-view').hidden = false;
-  document.getElementById('page-title').textContent = REPORTS.find((r) => r.key === key).title;
+  function avgRatings(obj) {
+    if (!obj) return null;
+    const vals = Object.values(obj).map(Number).filter(n => n >= 1 && n <= 5);
+    return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
+  }
 
-  const empField = document.getElementById('report-emp-field');
-  empField.hidden = key !== 'tollsbyemployee';
-  if (key === 'tollsbyemployee') {
-    await ensureLoaded(['employees']);
-    const sel = document.getElementById('report-emp-select');
-    if (!sel.dataset.populated) {
-      const sorted = data.employees.slice().sort((a, b) => (a.first_name || '').localeCompare(b.first_name || ''));
-      sel.innerHTML = '<option value="">Choose an employee…</option>' + sorted
-        .map((e) => `<option value="${e.id}">${escapeHtml(`${e.first_name} ${e.last_name}`)}${e.status === 'terminated' ? ' (terminated)' : ''}</option>`).join('');
-      sel.dataset.populated = '1';
+  // When true, the report also reflects reviews whose self-evaluation has been
+  // submitted (not just exec-finalized ones), and a review's score may fall back
+  // to the self-eval average. This is enabled ONLY for the owner's own account
+  // (see the auth guard) so it changes nothing for any other admin.
+  let REPORT_INCLUDE_SUBMITTED = false;
+
+  // Final authoritative score for a completed review:
+  // Prefer exec overallScore → mgr overallScore → avg of exec competencyRatings → avg of mgr ratings
+  // (→ avg of self ratings, only when REPORT_INCLUDE_SUBMITTED is on).
+  function reviewScore(r) {
+    if (r.executiveEval?.overallScore) return +r.executiveEval.overallScore;
+    if (r.managerEval?.overallScore)   return +r.managerEval.overallScore;
+    const execAvg = avgRatings(r.executiveEval?.competencyRatings);
+    const mgrAvg  = avgRatings(r.managerEval?.ratings);
+    const selfAvg = REPORT_INCLUDE_SUBMITTED ? avgRatings(r.selfEval?.ratings) : null;
+    return execAvg ?? mgrAvg ?? selfAvg ?? null;
+  }
+
+  function scoreLbl(s) {
+    if (s === null) return '—';
+    if (s >= 4.5) return 'Exceptional';
+    if (s >= 4)   return 'Exceeds Expectations';
+    if (s >= 3)   return 'Meets Expectations';
+    if (s >= 2)   return 'Needs Improvement';
+    return 'Unsatisfactory';
+  }
+
+  function scoreCls(s) {
+    if (s === null) return '';
+    if (s >= 4) return 'hi';
+    if (s >= 3) return 'mid';
+    return 'lo';
+  }
+
+  function fullName(e) { return e ? `${e.firstName||''} ${e.lastName||''}`.trim() : '—'; }
+
+  function escHtml(s) {
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function truncate(s, n=120) {
+    if (!s) return '—';
+    return s.length > n ? s.slice(0, n).trimEnd() + '…' : s;
+  }
+
+  console.log('%creports.html build: report-reflects-submitted-2026-11-04c', 'color:#065F46;font-weight:700');
+
+  // ── Auth Guard ────────────────────────────────────────────────────────────
+  onAuthStateChanged(auth, async user => {
+    if (!user) { window.location.href = 'index.html'; return; }
+    const _rName = user.displayName || user.email.split('@')[0];
+    document.getElementById('user-name').textContent = _rName;
+    const _rAv = document.getElementById('user-avatar');
+    if (_rAv) _rAv.textContent = _rName.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    const snap = await getDocs(query(collection(db, 'employees'), where('email', '==', user.email)));
+    if (!snap.empty) currentEmployee = { id: snap.docs[0].id, ...snap.docs[0].data() };
+    // Reports is admin-only — access is granted ONLY to the email allowlist,
+    // never by the employee record's role field.
+    const ADMIN_EMAILS = ['david@southwestlandscapeinc.com', 'david@southwestlandscape.com', 'coachdavidbp@icloud.com'];
+    const isAllowlisted = ADMIN_EMAILS.includes((user.email || '').trim().toLowerCase());
+    if (!isAllowlisted) { window.location.replace('reviews.html'); return; }
+    // Owner-only: reflect submitted self-reviews in the report. Every email on the
+    // admin allowlist is the owner's own address (no one else can reach this page),
+    // so enabling it for the allowlist keeps it scoped to the owner's account and
+    // works no matter which spelling of the address they sign in with.
+    REPORT_INCLUDE_SUBMITTED = isAllowlisted;
+    console.log('%c[SWL] reports · ' + (user.email || '') + ' · reflect-submitted: ' + REPORT_INCLUDE_SUBMITTED,
+      'color:#065F46;font-weight:700');
+    const isAdmin = true;
+    if (isAdmin) {
+      ['nav-safety','mobile-nav-safety','nav-retention','mobile-nav-retention','nav-admin','mobile-nav-admin']
+        .forEach(id => { const el = document.getElementById(id); if (el) el.style.display = ''; });
     }
-  }
-
-  const mgrField = document.getElementById('report-mgr-field');
-  mgrField.hidden = key !== 'safety';
-  if (key === 'safety') {
-    await ensureLoaded(['incidents']);
-    const sel = document.getElementById('report-mgr-select');
-    // The incident's own supervisor field is a name typed/auto-filled at
-    // entry time (see safety.html), not a live lookup off the roster --
-    // same denormalize-at-the-event reasoning as division on this same
-    // record, so a reorg since the incident doesn't change who it's
-    // filtered under here.
-    const names = [...new Set(data.incidents.map((i) => i.supervisor).filter(Boolean))].sort();
-    const prevValue = sel.value;
-    sel.innerHTML = '<option value="">All managers</option>' + names
-      .map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
-    if (names.includes(prevValue)) sel.value = prevValue;
-  }
-  document.getElementById('report-body').innerHTML = '<p class="dim">Loading…</p>';
-  await renderReport(key);
-}
-
-function statLine(range, denominatorNote) {
-  return `<p class="dim mono" style="font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:16px">
-    ${formatDate(range.start)} – ${formatDate(range.end)} · ${denominatorNote}
-  </p>`;
-}
-
-// ---- Open jobs management -- lives on the Time to fill report since
-// this is where a job's status and days-open/to-fill are actually seen,
-// not on the Applicants tab (that's entry-only). Tagging a fill to an
-// applicant is optional free-text matched against a datalist, same
-// pattern used for every other name-search field in this app. ----
-
-let fillingJobId = null; // job currently showing the "who filled this" mini-form
-let expandedCandidatesJobId = null; // job currently showing its linked-candidate list
-
-// Same short status label the Applicants tracker's own progress
-// summary uses, condensed to one line for a table cell.
-function candidateStatusLabel(a) {
-  if (a.outcome) return a.outcome.replace(/_/g, ' ');
-  if (a.interview_status === 'not_passed') return 'did not pass interview';
-  if (a.orientation_completed) return 'orientation done';
-  if (a.physical_passed) return 'physical passed';
-  if (a.offer_status === 'extended') return 'offer extended';
-  if (a.interview_status === 'passed') return 'interview passed';
-  if (a.prescreen_passed) return 'pre-screen passed';
-  return 'applied';
-}
-
-function jobDaysOpen(job) {
-  const start = new Date(job.opened_date + 'T00:00:00');
-  const end = job.filled_date ? new Date(job.filled_date + 'T00:00:00') : new Date();
-  return Math.max(0, daysBetween(end, start));
-}
-
-function renderJobsManageTable() {
-  const jobs = data.open_jobs.slice().sort((a, b) => {
-    if (a.status === 'open' && b.status !== 'open') return -1;
-    if (a.status !== 'open' && b.status === 'open') return 1;
-    return (a.opened_date || '').localeCompare(b.opened_date || '');
+    setupYearSelect();
+    await loadReport();
   });
-  document.getElementById('jobs-manage-rows').innerHTML = jobs.length ? jobs.map((j) => {
-    const days = jobDaysOpen(j);
-    const statusPill = j.status === 'open' ? '<span class="pill">Open</span>'
-      : j.status === 'filled' ? '<span class="pill ok">Filled</span>'
-      : '<span class="pill bad">Cancelled</span>';
-    const filledByNote = j.status === 'filled' && j.filled_applicant_name
-      ? `<div class="dim" style="font-size:11px;margin-top:2px">Filled by ${escapeHtml(j.filled_applicant_name)}</div>` : '';
-    let actionsCell;
-    if (fillingJobId === j.id) {
-      actionsCell = `
-        <div style="display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap">
-          <input class="inp fill-applicant-search" data-id="${j.id}" list="jobs-applicant-opts" placeholder="Filled by (optional)…" autocomplete="off" style="height:30px;font-size:11.5px;min-width:170px">
-          <button class="gh solid confirm-fill-btn" data-id="${j.id}" type="button" style="font-size:11.5px;padding:4px 8px">Confirm</button>
-          <button class="gh cancel-fill-btn" type="button" style="font-size:11.5px;padding:4px 8px">Back</button>
-        </div>
-      `;
-    } else if (j.status === 'open') {
-      actionsCell = `<button class="gh start-fill-btn" data-id="${j.id}" type="button">Mark filled</button> <button class="gh cancel-job-btn" data-id="${j.id}" type="button">Cancel</button>`;
-    } else {
-      actionsCell = `<button class="gh delete-job-btn" data-id="${j.id}" type="button" style="color:var(--alertTx)">Delete</button>`;
+
+  function setupYearSelect() {
+    const sel = document.getElementById('year-select');
+    const now = new Date().getFullYear();
+    for (let y = now + 1; y >= now - 3; y--) {
+      const o = document.createElement('option');
+      o.value = y; o.textContent = y;
+      if (y === now) o.selected = true;
+      sel.appendChild(o);
     }
-    const candidates = data.applicants.filter((a) => a.applied_job_id === j.id);
-    const expanded = expandedCandidatesJobId === j.id;
-    const candidatesRow = expanded ? `
-      <tr${j.status !== 'open' ? ' style="opacity:.6"' : ''}>
-        <td colspan="8" style="background:var(--hover)">
-          ${candidates.length ? candidates.map((a) => `<span class="pill" style="margin:2px 6px 2px 0">${escapeHtml(a.name)} — ${escapeHtml(candidateStatusLabel(a))}</span>`).join('')
-            : '<span class="dim" style="font-size:12px">No applicants linked to this opening.</span>'}
-        </td>
-      </tr>
-    ` : '';
-    return `
-      <tr${j.status !== 'open' ? ' style="opacity:.6"' : ''}>
-        <td>${escapeHtml(j.title || 'Unspecified')}${filledByNote}</td>
-        <td class="dim">${escapeHtml(j.division) || '—'}</td>
-        <td class="dim">${escapeHtml(j.location) || '—'}</td>
-        <td class="mono dim">${formatDate(j.opened_date)}</td>
-        <td class="mono" style="${j.status === 'open' && days > 45 ? 'color:var(--alertTx);font-weight:700' : ''}">${days}</td>
-        <td>${statusPill}</td>
-        <td><button type="button" class="gh candidates-toggle-btn" data-id="${j.id}" style="font-size:11.5px;padding:3px 8px">${candidates.length} ${expanded ? '▲' : '▼'}</button></td>
-        <td style="text-align:right;white-space:nowrap">${actionsCell}</td>
-      </tr>
-      ${candidatesRow}
-    `;
-  }).join('') : '<tr><td colspan="8" class="dim">No job openings yet — add one from the ATS tab.</td></tr>';
-
-  document.querySelectorAll('.candidates-toggle-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      expandedCandidatesJobId = expandedCandidatesJobId === btn.dataset.id ? null : btn.dataset.id;
-      renderJobsManageTable();
-    });
-  });
-  document.querySelectorAll('.start-fill-btn').forEach((btn) => {
-    btn.addEventListener('click', () => { fillingJobId = btn.dataset.id; renderJobsManageTable(); });
-  });
-  document.querySelectorAll('.cancel-fill-btn').forEach((btn) => {
-    btn.addEventListener('click', () => { fillingJobId = null; renderJobsManageTable(); });
-  });
-  document.querySelectorAll('.confirm-fill-btn').forEach((btn) => {
-    btn.addEventListener('click', () => confirmJobFilled(btn.dataset.id));
-  });
-  document.querySelectorAll('.cancel-job-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (confirm('Cancel this opening? It stays on record but drops out of "currently open."')) updateJobRecord(btn.dataset.id, { status: 'cancelled' });
-    });
-  });
-  document.querySelectorAll('.delete-job-btn').forEach((btn) => {
-    btn.addEventListener('click', () => deleteJobRecord(btn.dataset.id));
-  });
-}
-
-async function confirmJobFilled(id) {
-  const input = document.querySelector(`.fill-applicant-search[data-id="${id}"]`);
-  const typed = input ? input.value.trim() : '';
-  let filledApplicantId = null;
-  let filledApplicantName = null;
-  if (typed) {
-    const m = typed.match(/\(([^()]+)\)\s*$/);
-    const match = m && data.applicants.find((a) => a.id === m[1]);
-    if (!match) { showToast('Pick a name from the list, or leave it blank.', 'error'); return; }
-    filledApplicantId = match.id;
-    filledApplicantName = match.name;
+    selectedYear = now;
+    sel.addEventListener('change', () => { selectedYear = +sel.value; loadReport(); });
   }
-  fillingJobId = null;
-  await updateJobRecord(id, {
-    status: 'filled', filled_date: new Date().toISOString().slice(0, 10),
-    filled_applicant_id: filledApplicantId, filled_applicant_name: filledApplicantName,
-  });
-}
 
-async function updateJobRecord(id, fields) {
-  try {
-    await updateDoc(doc(db, 'open_jobs', id), { ...fields, entered_by: profile.uid, updated_at: serverTimestamp() });
-    delete data.open_jobs;
-    await renderReport(currentKey);
-  } catch (err) {
-    console.error(err);
-    showToast('Could not update — ' + err.message, 'error');
+  async function loadReport() {
+    document.getElementById('loading-state').style.display = 'flex';
+    document.getElementById('report-body').style.display = 'none';
+
+    try {
+      const [empSnap, revSnap, compSnap, goalSnap] = await Promise.all([
+        getDocs(collection(db, 'employees')),
+        getDocs(collection(db, 'reviews')),
+        getDocs(collection(db, 'compensation')),
+        getDocs(collection(db, 'goals')),
+      ]);
+
+      const employees = {};
+      empSnap.forEach(d => employees[d.id] = { id: d.id, ...d.data() });
+
+      const reviews = [];
+      revSnap.forEach(d => { const r = { id: d.id, ...d.data() }; if (r.year === selectedYear) reviews.push(r); });
+
+      const compRecords = [];
+      compSnap.forEach(d => {
+        const c = { id: d.id, ...d.data() };
+        if (String(c.year||'').startsWith(String(selectedYear)) || (c.effectiveDate||'').startsWith(String(selectedYear))) compRecords.push(c);
+      });
+
+      const goals = [];
+      goalSnap.forEach(d => goals.push({ id: d.id, ...d.data() }));
+
+      renderReport(employees, reviews, compRecords, goals);
+    } catch(e) {
+      console.error(e);
+      toast('Error loading report data', 'error');
+    }
+
+    document.getElementById('loading-state').style.display = 'none';
+    document.getElementById('report-body').style.display = 'block';
   }
-}
 
-async function deleteJobRecord(id) {
-  if (!confirm('Delete this job opening record? This cannot be undone.')) return;
-  try {
-    await deleteDoc(doc(db, 'open_jobs', id));
-    delete data.open_jobs;
-    showToast('Deleted.');
-    await renderReport(currentKey);
-  } catch (err) {
-    console.error(err);
-    showToast('Could not delete — ' + err.message, 'error');
+  function renderReport(employees, reviews, compRecords, goals) {
+    // Only allowlisted admins reach this page, so the report is always org-wide.
+    const isAdmin = true;
+    const isMgr   = currentEmployee?.role === 'manager';
+    if (!isAdmin && isMgr && currentEmployee) {
+      const assignedIds = new Set(Object.values(employees).filter(e => e.managerId === currentEmployee.id).map(e => e.id));
+      reviews     = reviews.filter(r => assignedIds.has(r.employeeId));
+      compRecords = compRecords.filter(c => assignedIds.has(c.employeeId));
+      goals       = goals.filter(g => assignedIds.has(g.employeeId));
+    }
+
+    const activeEmps  = Object.values(employees).filter(e =>
+      REPORT_INCLUDE_SUBMITTED ? String(e.status || '').toLowerCase() !== 'inactive' : e.status === 'active');
+    // Normally "completed" means exec-finalized. For the owner's account, a review
+    // whose self-evaluation has been submitted also counts toward the report so the
+    // numbers move as self-reviews come in (a submitted review is then no longer
+    // double-counted under "in progress").
+    // A self-eval "counts" once it has been submitted OR has any ratings entered
+    // (a saved draft), so the report moves whether people submitted or just saved.
+    const selfHasData = r => !!(r.selfEval?.submitted
+      || (r.selfEval?.ratings && Object.keys(r.selfEval.ratings).length)
+      || r.selfEval?.q1 || r.selfEval?.q2);
+    const completed   = REPORT_INCLUDE_SUBMITTED
+      ? reviews.filter(r => r.status === 'completed' || selfHasData(r))
+      : reviews.filter(r => r.status === 'completed');
+    const inProgress  = reviews.filter(r => ['draft','submitted','in-review','mgr-complete'].includes(r.status)
+      && !(REPORT_INCLUDE_SUBMITTED && selfHasData(r)));
+    const notStarted  = reviews.filter(r => r.status === 'not-started');
+    const total       = reviews.length;
+
+    // Reviews with a computed score
+    const scored = completed.map(r => ({ r, score: reviewScore(r) })).filter(x => x.score !== null);
+    const allScores = scored.map(x => x.score);
+    const avgSc = allScores.length ? (allScores.reduce((a,b)=>a+b,0)/allScores.length) : null;
+
+    // ── Print cover ──
+    document.getElementById('print-cover-title').textContent = `${selectedYear} Annual Performance Report`;
+    document.getElementById('print-cover-sub').textContent = isAdmin ? 'Confidential · Executive Summary' : `${fullName(currentEmployee)} · Manager Report`;
+    document.getElementById('print-cover-date').textContent = `Generated ${new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}`;
+
+    // ── KPI cards ──
+    document.getElementById('kpi-emps').textContent  = activeEmps.length;
+    document.getElementById('kpi-total').textContent = total;
+    document.getElementById('kpi-total-sub').textContent = `${selectedYear} cycle`;
+    document.getElementById('kpi-done').textContent  = completed.length;
+    document.getElementById('kpi-done-sub').textContent = total ? `${Math.round(completed.length/total*100)}% completion rate` : '—';
+    document.getElementById('kpi-score').textContent = avgSc !== null ? avgSc.toFixed(1) : '—';
+    document.getElementById('comp-year-label').textContent = selectedYear;
+    document.getElementById('report-cycle-title').textContent = `${selectedYear} Review Cycle Overview`;
+
+    const activeGoals = goals.filter(g => g.status !== 'Completed');
+    const onTrack     = goals.filter(g => g.status === 'In Progress' || g.status === 'Completed');
+    document.getElementById('kpi-goals').textContent     = goals.length;
+    document.getElementById('kpi-goals-sub').textContent = goals.length ? `${Math.round(onTrack.length/goals.length*100)}% on track` : 'No goals yet';
+
+    // ── Stacked bar ──
+    renderStackedBar(total, completed.length, inProgress.length, notStarted.length);
+
+    // ── Spotlight ──
+    renderSpotlight(scored, employees);
+
+    // ── Competency breakdown ──
+    renderCompetencyChart(completed, employees);
+
+    // ── Completion charts ──
+    renderGroupChart('dept-chart', reviews, employees, 'department');
+    renderGroupChart('branch-chart', reviews, employees, 'branch');
+
+    // ── Score distribution ──
+    renderScoreDist(scored);
+
+    // ── Dept score table ──
+    renderDeptScoreTable(scored, employees);
+
+    // ── Employee voice ──
+    renderEmployeeVoice(reviews, employees);
+
+    // ── Dept intelligence ──
+    renderDeptIntel(reviews, completed, employees);
+
+    // ── Payroll impact ──
+    renderPayrollImpact(employees, reviews);
+
+    // ── Compensation ──
+    renderCompSection(compRecords, employees);
+
+    // ── Manager upward feedback ──
+    renderManagerFeedback(reviews, employees);
+
+    // ── Game plan ──
+    renderGamePlan(completed, scored, employees, goals);
+
+    // ── Goals ──
+    renderGoalSection(goals);
+
+    // ── Admin section nav (admin/exec only) ──
+    if (isAdmin) initAdminLayout(reviews, employees, goals);
   }
-}
 
-async function renderReport(key) {
-  const range = rangeDates();
-  const body = document.getElementById('report-body');
-
-  if (key === 'turnover') {
-    await ensureLoaded(['employees', 'terminations']);
-    const emps = data.employees;
-    const separationsRaw = emps.filter((e) => e.status === 'terminated' && inRange(e.separation_date, range));
-    const activeAvg = emps.filter((e) => e.status !== 'terminated').length; // simple proxy, stated as such
-
-    // Merge each separated employee with their termination record when one
-    // exists (a quick status flip from Roster's own Terminate action
-    // doesn't always go through the full Termination generator, so this
-    // isn't guaranteed) for the denormalized-at-the-time detail: reason,
-    // and division/location/job title/hire date as they were on the day
-    // it happened, not whatever the roster says today.
-    const separations = separationsRaw.map((e) => {
-      const termDocs = data.terminations.filter((t) => t.emp_id === e.id);
-      const term = termDocs.find((t) => t.termination_date === e.separation_date)
-        || termDocs.slice().sort((a, b) => (b.termination_date || '').localeCompare(a.termination_date || ''))[0];
-      const hireDate = term?.hire_date || e.hire_date || null;
-      const tenureDays = hireDate && e.separation_date
-        ? daysBetween(new Date(e.separation_date + 'T00:00:00'), new Date(hireDate + 'T00:00:00'))
-        : null;
-      return {
-        id: e.id,
-        name: `${e.first_name} ${e.last_name}`,
-        division: term?.division || e.division || 'Unspecified',
-        location: term?.location || e.location || 'Unspecified',
-        job_title: term?.job_title || e.position || '—',
-        hire_date: hireDate,
-        separation_date: e.separation_date,
-        separation_type: e.separation_type || term?.separation_type || 'unspecified',
-        reason: term?.reason || null,
-        tenureDays,
-      };
-    });
-
-    const rate = activeAvg ? ((separations.length / activeAvg) * 100).toFixed(1) : '0.0';
-    const vol = separations.filter((e) => e.separation_type === 'voluntary').length;
-    const invol = separations.filter((e) => e.separation_type === 'involuntary').length;
-
-    const byDivision = {}, byLocation = {}, byReason = {}, byMonth = {};
-    const tenureOrder = ['< 90 days', '90 days – 1 yr', '1 – 3 yrs', '3+ yrs', 'Unknown'];
-    const byTenure = Object.fromEntries(tenureOrder.map((b) => [b, 0]));
-    separations.forEach((s) => {
-      byDivision[s.division] = (byDivision[s.division] || 0) + 1;
-      byLocation[s.location] = (byLocation[s.location] || 0) + 1;
-      byReason[s.reason || 'Not recorded'] = (byReason[s.reason || 'Not recorded'] || 0) + 1;
-      const month = s.separation_date ? s.separation_date.slice(0, 7) : 'Unknown';
-      byMonth[month] = (byMonth[month] || 0) + 1;
-      const band = s.tenureDays == null ? 'Unknown'
-        : s.tenureDays < 90 ? '< 90 days'
-        : s.tenureDays < 365 ? '90 days – 1 yr'
-        : s.tenureDays < 365 * 3 ? '1 – 3 yrs'
-        : '3+ yrs';
-      byTenure[band]++;
-    });
-    const monthEntries = Object.entries(byMonth).sort((a, b) => a[0].localeCompare(b[0]));
-
-    body.innerHTML = statLine(range, `denominator: ${activeAvg} currently active (average headcount for the period is not tracked historically — this uses current headcount as the closest available proxy)`) + `
-      <div class="big">
-        <div><div class="v n">${rate}%</div><div class="k">Turnover, annualized</div></div>
-        <div><div class="v n">${separations.length}</div><div class="k">Separations</div></div>
-        <div><div class="v n">${vol} / ${invol}</div><div class="k">Voluntary / involuntary</div></div>
-      </div>
-      <div class="two">
-        <div class="card">
-          <div class="card-h"><h3>By division</h3><span></span></div>
-          ${rankHtml(topN(byDivision, 12), 'No separations in range.')}
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>By location</h3><span></span></div>
-          ${rankHtml(topN(byLocation, 12), 'No separations in range.')}
-        </div>
-      </div>
-      <div class="two">
-        <div class="card">
-          <div class="card-h"><h3>By reason</h3><span></span></div>
-          ${rankHtml(topN(byReason, 8), 'No separations in range.')}
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>By tenure at separation</h3><span></span></div>
-          ${rankHtmlOrdered(tenureOrder.map((b) => [b, byTenure[b]]).filter(([, c]) => c > 0), 'No separations in range.')}
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-h"><h3>By month</h3><span></span></div>
-        ${rankHtmlOrdered(monthEntries.map(([m, c]) => [formatMonthLabel(m), c]), 'No separations in range.')}
-      </div>
-      <div class="card">
-        <div class="card-h"><h3>Separations detail</h3><span>${separations.length}</span></div>
-        <div style="overflow-x:auto">
-        <table>
-          <thead><tr><th>Employee</th><th>Division</th><th>Location</th><th>Job title</th><th>Hired</th><th>Separated</th><th>Tenure</th><th>Type</th><th>Reason</th></tr></thead>
-          <tbody>
-            ${separations.slice().sort((a, b) => (b.separation_date || '').localeCompare(a.separation_date || '')).map((s) => `
-              <tr>
-                <td>${s.name}</td>
-                <td class="mono dim">${s.division}</td>
-                <td class="mono dim">${s.location}</td>
-                <td class="dim">${s.job_title}</td>
-                <td class="mono dim">${formatDate(s.hire_date)}</td>
-                <td class="mono">${formatDate(s.separation_date)}</td>
-                <td class="mono dim">${s.tenureDays == null ? '—' : `${Math.round(s.tenureDays / 30.44)} mo`}</td>
-                <td>${s.separation_type === 'involuntary' ? '<span class="pill bad">Involuntary</span>' : s.separation_type === 'voluntary' ? '<span class="pill ok">Voluntary</span>' : '<span class="pill">Unspecified</span>'}</td>
-                <td class="dim">${s.reason || '—'}</td>
-              </tr>
-            `).join('') || '<tr><td colspan="9" class="dim">No separations in range.</td></tr>'}
-          </tbody>
-        </table>
-        </div>
-      </div>
-    `;
-    lastCsv = [
-      ['Employee', 'Division', 'Location', 'Job title', 'Hire date', 'Separation date', 'Tenure (days)', 'Type', 'Reason'],
-      ...separations.map((s) => [s.name, s.division, s.location, s.job_title, s.hire_date || '', s.separation_date || '', s.tenureDays ?? '', s.separation_type, s.reason || '']),
+  // ── Admin layout: section nav + clickable KPIs + drawer ─────────────────
+  function initAdminLayout(reviews, employees, goals) {
+    // Build section nav
+    const wrap = document.getElementById('admin-section-nav-wrap');
+    const completed = reviews.filter(r => r.status === 'completed');
+    const inProgress = reviews.filter(r => ['draft','submitted','in-review','mgr-complete'].includes(r.status));
+    const tabs = [
+      { id: 'performance',  icon: '📊', label: 'Performance',  count: reviews.length },
+      { id: 'people',       icon: '👥', label: 'People',       count: Object.values(employees).filter(e=>e.status==='active').length },
+      { id: 'financials',   icon: '💰', label: 'Financials',   count: reviews.filter(r=>r.approvedIncrease?.newRate).length },
+      { id: 'mgr-feedback', icon: '💬', label: 'Mgr Feedback', count: reviews.filter(r=>r.selfEval?.mfbRating).length },
+      { id: 'planning',     icon: '🎯', label: 'Planning',     count: goals.length },
     ];
+
+    document.getElementById('report-body').classList.add('admin-tabs-enabled');
+
+    wrap.innerHTML = `<nav class="admin-section-nav" id="admin-section-nav">
+      ${tabs.map(t => `
+        <button class="sec-nav-btn${t.id==='performance'?' active':''}" data-tab="${t.id}" onclick="adminShowTab('${t.id}')">
+          <span class="snb-icon">${t.icon}</span>
+          ${t.label}
+          <span class="snb-count">${t.count}</span>
+        </button>`).join('')}
+    </nav>`;
+
+    // Hide all tabs except performance (default)
+    document.querySelectorAll('.report-tab').forEach(el => el.classList.remove('active'));
+    const perfTab = document.getElementById('tab-performance');
+    if (perfTab) perfTab.classList.add('active');
+
+    // Make KPI cards clickable with drawer content
+    wireKpiDrawers(reviews, employees, goals, completed);
+
+    // Set up drawer close
+    const overlay = document.getElementById('rpt-drawer-overlay');
+    const closeBtn = document.getElementById('rpt-drawer-close');
+    if (overlay) {
+      overlay.addEventListener('click', e => { if(e.target === overlay) closeRptDrawer(); });
+    }
+    if (closeBtn) closeBtn.addEventListener('click', closeRptDrawer);
+    document.addEventListener('keydown', e => { if(e.key==='Escape') closeRptDrawer(); });
   }
 
-  else if (key === 'er') {
-    await ensureLoaded(['er_cases']);
-    const cases = data.er_cases.filter((c) => inRange(tsToDateStr(c.opened_at), range));
-    const byType = {};
-    let totalDaysToClose = 0, closedCount = 0;
-    cases.forEach((c) => {
-      byType[c.type] = (byType[c.type] || 0) + 1;
-      if (c.status === 'closed' && c.opened_at?.seconds && c.closed_date) {
-        const days = Math.round((new Date(c.closed_date).getTime() - c.opened_at.seconds * 1000) / 86400000);
-        totalDaysToClose += days; closedCount++;
+  window.adminShowTab = function adminShowTab(tabId) {
+    document.querySelectorAll('.report-tab').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.sec-nav-btn').forEach(b => b.classList.remove('active'));
+    const tab = document.getElementById('tab-' + tabId);
+    if (tab) tab.classList.add('active');
+    const btn = document.querySelector(`.sec-nav-btn[data-tab="${tabId}"]`);
+    if (btn) btn.classList.add('active');
+  };
+
+  function openRptDrawer(title, html) {
+    document.getElementById('rpt-drawer-title').textContent = title;
+    document.getElementById('rpt-drawer-body').innerHTML = html;
+    document.getElementById('rpt-drawer-overlay').classList.add('open');
+  }
+
+  function closeRptDrawer() {
+    const overlay = document.getElementById('rpt-drawer-overlay');
+    if (overlay) overlay.classList.remove('open');
+  }
+
+  function wireKpiDrawers(reviews, employees, goals, completed) {
+    const empList = Object.values(employees).filter(e => e.status === 'active');
+    const total = reviews.length;
+    const inProg = reviews.filter(r => ['draft','submitted','in-review','mgr-complete'].includes(r.status));
+    const notStarted = reviews.filter(r => r.status === 'not-started');
+
+    const scored = completed.map(r => {
+      const s = reviewScore(r); return s !== null ? { r, score: s } : null;
+    }).filter(Boolean);
+    const avgSc = scored.length ? (scored.reduce((a,x)=>a+x.score,0)/scored.length) : null;
+
+    const kpiMap = {
+      'kpi-emps': {
+        title: 'Active Employees',
+        html: () => {
+          const byDept = {};
+          empList.forEach(e => { const d=e.department||'Unassigned'; byDept[d]=(byDept[d]||0)+1; });
+          return `<div class="rpt-drawer-section">
+            <div class="rpt-drawer-section-title">By Department</div>
+            ${Object.entries(byDept).sort((a,b)=>b[1]-a[1]).map(([d,n])=>
+              `<div class="rpt-stat-row"><span class="rpt-stat-key">${escHtml(d)}</span><span class="rpt-stat-val">${n}</span></div>`
+            ).join('')}
+          </div>
+          <div class="rpt-drawer-section">
+            <div class="rpt-drawer-section-title">By Branch</div>
+            ${(()=>{const bb={};empList.forEach(e=>{const b=e.branch||'No Branch';bb[b]=(bb[b]||0)+1;});return Object.entries(bb).sort((a,b)=>b[1]-a[1]).map(([b,n])=>`<div class="rpt-stat-row"><span class="rpt-stat-key">${escHtml(b)}</span><span class="rpt-stat-val">${n}</span></div>`).join('');})()}
+          </div>`;
+        }
+      },
+      'kpi-total': {
+        title: `${selectedYear} Review Breakdown`,
+        html: () => `<div class="rpt-drawer-section">
+          <div class="rpt-drawer-section-title">Status Breakdown</div>
+          <div class="rpt-stat-row"><span class="rpt-stat-key">Completed</span><span class="rpt-stat-val" style="color:var(--success)">${completed.length}</span></div>
+          <div class="rpt-stat-row"><span class="rpt-stat-key">In Progress</span><span class="rpt-stat-val" style="color:var(--yellow)">${inProg.length}</span></div>
+          <div class="rpt-stat-row"><span class="rpt-stat-key">Not Started</span><span class="rpt-stat-val" style="color:var(--muted)">${notStarted.length}</span></div>
+          <div class="rpt-stat-row"><span class="rpt-stat-key">Total</span><span class="rpt-stat-val">${total}</span></div>
+          <div class="rpt-stat-row"><span class="rpt-stat-key">Completion Rate</span><span class="rpt-stat-val">${total?Math.round(completed.length/total*100)+'%':'—'}</span></div>
+        </div>`
+      },
+      'kpi-done': {
+        title: 'Completed Reviews',
+        html: () => {
+          const rows = completed.map(r => {
+            const e = employees[r.employeeId];
+            const s = reviewScore(r);
+            return `<div class="rpt-stat-row"><span class="rpt-stat-key">${escHtml(fullName(e))}<br><span style="font-size:.7rem;color:var(--muted)">${escHtml(e?.department||'')}</span></span><span class="rpt-stat-val">${s!==null?s.toFixed(1):'—'}</span></div>`;
+          }).join('') || '<div style="color:var(--muted);font-size:.875rem">No completed reviews yet</div>';
+          return `<div class="rpt-drawer-section"><div class="rpt-drawer-section-title">Completed Employees</div>${rows}</div>`;
+        }
+      },
+      'kpi-score': {
+        title: 'Score Analysis',
+        html: () => {
+          const dist = {1:0,2:0,3:0,4:0,5:0};
+          scored.forEach(x => { const b=Math.min(5,Math.max(1,Math.round(x.score))); dist[b]++; });
+          return `<div class="rpt-drawer-section">
+            <div class="rpt-drawer-section-title">Score Summary</div>
+            <div class="rpt-stat-row"><span class="rpt-stat-key">Average Score</span><span class="rpt-stat-val">${avgSc!==null?avgSc.toFixed(2):'—'}</span></div>
+            <div class="rpt-stat-row"><span class="rpt-stat-key">Highest</span><span class="rpt-stat-val">${scored.length?Math.max(...scored.map(x=>x.score)).toFixed(1):'—'}</span></div>
+            <div class="rpt-stat-row"><span class="rpt-stat-key">Lowest</span><span class="rpt-stat-val">${scored.length?Math.min(...scored.map(x=>x.score)).toFixed(1):'—'}</span></div>
+          </div>
+          <div class="rpt-drawer-section">
+            <div class="rpt-drawer-section-title">Distribution</div>
+            ${[5,4,3,2,1].map(s=>`<div class="rpt-stat-row"><span class="rpt-stat-key">Score ${s}</span><span class="rpt-stat-val">${dist[s]} employee${dist[s]!==1?'s':''}</span></div>`).join('')}
+          </div>`;
+        }
+      },
+      'kpi-goals': {
+        title: 'Goals Overview',
+        html: () => {
+          const byStatus = {};
+          goals.forEach(g => { byStatus[g.status]=(byStatus[g.status]||0)+1; });
+          return `<div class="rpt-drawer-section">
+            <div class="rpt-drawer-section-title">By Status</div>
+            ${Object.entries(byStatus).map(([s,n])=>`<div class="rpt-stat-row"><span class="rpt-stat-key">${escHtml(s)}</span><span class="rpt-stat-val">${n}</span></div>`).join('') || '<div style="color:var(--muted)">No goals</div>'}
+          </div>`;
+        }
+      },
+    };
+
+    Object.entries(kpiMap).forEach(([id, def]) => {
+      const card = document.getElementById(id)?.closest('.kpi-card');
+      if (!card) return;
+      card.classList.add('is-clickable');
+      card.addEventListener('click', () => openRptDrawer(def.title, def.html()));
+    });
+  }
+
+  // ── Stacked bar ──────────────────────────────────────────────────────────
+  function renderStackedBar(total, done, prog, pend) {
+    const bar = document.getElementById('stacked-bar');
+    if (!total) { bar.innerHTML = '<div style="flex:1;background:var(--gray-100);border-radius:8px"></div>'; return; }
+    const dPct = done/total*100, prPct = prog/total*100, pePct = pend/total*100;
+    bar.innerHTML = `
+      <div class="stacked-seg done" style="width:${dPct}%"  title="Completed ${done}"></div>
+      <div class="stacked-seg prog" style="width:${prPct}%" title="In Progress ${prog}"></div>
+      <div class="stacked-seg pend" style="width:${pePct}%" title="Not Started ${pend}"></div>`;
+    document.getElementById('legend-done').textContent = `Completed (${done})`;
+    document.getElementById('legend-prog').textContent = `In Progress (${prog})`;
+    document.getElementById('legend-pend').textContent = `Not Started (${pend})`;
+  }
+
+  // ── Spotlight ─────────────────────────────────────────────────────────────
+  function renderSpotlight(scored, employees) {
+    const grid = document.getElementById('spotlight-grid');
+    if (!scored.length) {
+      grid.innerHTML = '<div class="report-card" style="grid-column:1/-1"><div class="empty-block">No finalized reviews yet — spotlight will populate once reviews are completed.</div></div>';
+      return;
+    }
+
+    const sorted = [...scored].sort((a,b) => b.score - a.score);
+    const top    = sorted[0];
+    const bot    = sorted[sorted.length - 1];
+
+    // Self vs mgr gap analysis (only for reviews that have both)
+    const gapped = scored.map(x => {
+      const selfAvg = avgRatings(x.r.selfEval?.ratings);
+      const mgrAvg  = avgRatings(x.r.managerEval?.ratings);
+      if (selfAvg === null || mgrAvg === null) return null;
+      return { r: x.r, selfAvg, mgrAvg, gap: selfAvg - mgrAvg, score: x.score };
+    }).filter(Boolean);
+
+    const selfHighest = gapped.length ? [...gapped].sort((a,b) => b.selfAvg - a.selfAvg)[0] : null;
+    const selfLowest  = gapped.length ? [...gapped].sort((a,b) => a.selfAvg - b.selfAvg)[0] : null;
+
+    const topEmp = employees[top.r.employeeId];
+    const botEmp = employees[bot.r.employeeId];
+
+    grid.innerHTML = `
+      <!-- Top performer -->
+      <div class="report-card accent-green">
+        <div class="spotlight-label green">Standout Performer</div>
+        <div class="spotlight-name">${escHtml(fullName(topEmp))}</div>
+        <div class="spotlight-dept">${escHtml(topEmp?.department||'')}${topEmp?.branch?' · '+topEmp.branch:''}</div>
+        <div class="spotlight-score hi">${top.score.toFixed(1)}<sub>/5</sub></div>
+        <div class="spotlight-note">${scoreLbl(top.score)} · Highest overall score this cycle across all finalized reviews.</div>
+      </div>
+
+      <!-- Lowest performer -->
+      <div class="report-card accent-red">
+        <div class="spotlight-label red">Needs Support</div>
+        <div class="spotlight-name">${escHtml(fullName(botEmp))}</div>
+        <div class="spotlight-dept">${escHtml(botEmp?.department||'')}${botEmp?.branch?' · '+botEmp.branch:''}</div>
+        <div class="spotlight-score lo">${bot.score.toFixed(1)}<sub>/5</sub></div>
+        <div class="spotlight-note">${scoreLbl(bot.score)} · Consider a focused coaching plan and a follow-up check-in.</div>
+      </div>
+
+      <!-- Self-rated highest -->
+      ${selfHighest ? (() => {
+        const e = employees[selfHighest.r.employeeId];
+        return `<div class="report-card accent-blue">
+          <div class="spotlight-label blue">Highest Self-Rating</div>
+          <div class="spotlight-name">${escHtml(fullName(e))}</div>
+          <div class="spotlight-dept">${escHtml(e?.department||'')}</div>
+          <div class="spotlight-score mid">${selfHighest.selfAvg.toFixed(1)}<sub>/5</sub></div>
+          <div class="spotlight-note">Self average ${selfHighest.selfAvg.toFixed(1)} vs. manager ${selfHighest.mgrAvg.toFixed(1)}. Gap: ${selfHighest.gap >= 0 ? '+' : ''}${selfHighest.gap.toFixed(1)} ${selfHighest.gap > 0.5 ? '— employee rated themselves higher than mgr.' : '— closely aligned with manager.'}</div>
+        </div>`;
+      })() : '<div class="report-card"><div class="empty-block" style="padding:1rem">No self-eval data</div></div>'}
+
+      <!-- Self-rated lowest -->
+      ${selfLowest ? (() => {
+        const e = employees[selfLowest.r.employeeId];
+        return `<div class="report-card accent-yellow">
+          <div class="spotlight-label yellow">Lowest Self-Rating</div>
+          <div class="spotlight-name">${escHtml(fullName(e))}</div>
+          <div class="spotlight-dept">${escHtml(e?.department||'')}</div>
+          <div class="spotlight-score mid">${selfLowest.selfAvg.toFixed(1)}<sub>/5</sub></div>
+          <div class="spotlight-note">Self average ${selfLowest.selfAvg.toFixed(1)} vs. manager ${selfLowest.mgrAvg.toFixed(1)}. ${selfLowest.gap < -0.5 ? 'Employee may be underselling their performance — worth highlighting wins.' : 'Aligned with manager assessment.'}</div>
+        </div>`;
+      })() : '<div class="report-card"><div class="empty-block" style="padding:1rem">No self-eval data</div></div>'}
+    `;
+  }
+
+  // ── Competency chart ─────────────────────────────────────────────────────
+  function renderCompetencyChart(completed, employees) {
+    const el = document.getElementById('competency-chart');
+    if (!completed.length) { el.innerHTML = '<div class="empty-block">No completed reviews</div>'; return; }
+
+    // Aggregate per competency
+    const selfSums = {}, mgrSums = {}, selfCounts = {}, mgrCounts = {};
+    COMPETENCIES.forEach(c => { selfSums[c.key]=0; mgrSums[c.key]=0; selfCounts[c.key]=0; mgrCounts[c.key]=0; });
+
+    completed.forEach(r => {
+      const sr = r.selfEval?.ratings || {};
+      const mr = r.managerEval?.ratings || {};
+      COMPETENCIES.forEach(c => {
+        const sv = Number(sr[c.key]);
+        const mv = Number(mr[c.key]);
+        if (sv >= 1 && sv <= 5) { selfSums[c.key] += sv; selfCounts[c.key]++; }
+        if (mv >= 1 && mv <= 5) { mgrSums[c.key]  += mv; mgrCounts[c.key]++; }
+      });
+    });
+
+    let bestKey = null, bestVal = -1, worstKey = null, worstVal = 6;
+    COMPETENCIES.forEach(c => {
+      const mAvg = mgrCounts[c.key] ? mgrSums[c.key]/mgrCounts[c.key] : null;
+      if (mAvg !== null) {
+        if (mAvg > bestVal)  { bestVal = mAvg; bestKey = c.key; }
+        if (mAvg < worstVal) { worstVal = mAvg; worstKey = c.key; }
       }
     });
-    body.innerHTML = statLine(range, `denominator: ${cases.length} cases opened in range`) + `
-      <div class="big">
-        <div><div class="v n">${cases.length}</div><div class="k">Cases opened</div></div>
-        <div><div class="v n">${cases.filter((c) => c.status === 'closed').length}</div><div class="k">Closed</div></div>
-        <div><div class="v n">${closedCount ? Math.round(totalDaysToClose / closedCount) : '—'}</div><div class="k">Avg days to close</div></div>
-      </div>
-      <div class="card">
-        <div class="card-h"><h3>By type</h3><span></span></div>
-        <table><tbody>${Object.entries(byType).map(([t, c]) => `<tr><td style="text-transform:capitalize">${t.replace('_', ' ')}</td><td class="mono" style="text-align:right">${c}</td></tr>`).join('') || '<tr><td class="dim">No cases in range.</td></tr>'}</tbody></table>
-      </div>
-    `;
-    lastCsv = [['Type', 'Count'], ...Object.entries(byType)];
-  }
 
-  else if (key === 'discipline') {
-    await ensureLoaded(['disciplinary_actions', 'employees']);
-    const actions = data.disciplinary_actions.filter((a) => inRange(tsToDateStr(a.entered_at), range));
-    const byDivision = {}, byCategory = {}, byEmployee = {};
-    actions.forEach((a) => {
-      byDivision[a.division || 'Unspecified'] = (byDivision[a.division || 'Unspecified'] || 0) + 1;
-      byCategory[a.category] = (byCategory[a.category] || 0) + 1;
-      byEmployee[a.emp_id] = (byEmployee[a.emp_id] || 0) + 1;
-    });
-    const repeat = Object.values(byEmployee).filter((c) => c >= 2).length;
-    body.innerHTML = statLine(range, `denominator: ${data.employees.filter((e) => e.status !== 'terminated').length} active employees`) + `
-      <div class="big">
-        <div><div class="v n">${actions.length}</div><div class="k">Actions in range</div></div>
-        <div><div class="v hot">${actions.filter((a) => a.level >= 4).length}</div><div class="k">At final step</div></div>
-        <div><div class="v n">${repeat}</div><div class="k">Repeat individuals (2+)</div></div>
-      </div>
-      <div class="two">
-        <div class="card">
-          <div class="card-h"><h3>By division</h3><span></span></div>
-          <table><tbody>${Object.entries(byDivision).map(([d, c]) => `<tr><td>${d}</td><td class="mono" style="text-align:right">${c}</td></tr>`).join('') || '<tr><td class="dim">None in range.</td></tr>'}</tbody></table>
+    el.innerHTML = COMPETENCIES.map(c => {
+      const sAvg = selfCounts[c.key] ? selfSums[c.key]/selfCounts[c.key] : null;
+      const mAvg = mgrCounts[c.key]  ? mgrSums[c.key]/mgrCounts[c.key]  : null;
+      const sW   = sAvg !== null ? (sAvg/5*100).toFixed(1) : 0;
+      const mW   = mAvg !== null ? (mAvg/5*100).toFixed(1) : 0;
+      return `<div class="comp-bar-row">
+        <div class="comp-bar-label">${escHtml(c.label)}</div>
+        <div>
+          <div class="comp-bar-tracks">
+            <div class="comp-dual-track" title="Self avg: ${sAvg!==null?sAvg.toFixed(2):'—'}">
+              <div class="comp-dual-fill self-fill" style="width:${sW}%"></div>
+            </div>
+            <div class="comp-dual-track" title="Mgr avg: ${mAvg!==null?mAvg.toFixed(2):'—'}">
+              <div class="comp-dual-fill mgr-fill" style="width:${mW}%"></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:1.25rem;margin-top:3px">
+            <span class="comp-bar-score" style="color:#93c5fd">Self: ${sAvg!==null?sAvg.toFixed(1):'—'}</span>
+            <span class="comp-bar-score">Mgr: ${mAvg!==null?mAvg.toFixed(1):'—'}</span>
+          </div>
         </div>
-        <div class="card">
-          <div class="card-h"><h3>By category</h3><span></span></div>
-          <table><tbody>${Object.entries(byCategory).map(([c, n]) => `<tr><td>${c}</td><td class="mono" style="text-align:right">${n}</td></tr>`).join('') || '<tr><td class="dim">None in range.</td></tr>'}</tbody></table>
-        </div>
-      </div>
-    `;
-    lastCsv = [['Division', 'Count'], ...Object.entries(byDivision)];
-  }
-
-  else if (key === 'tolls') {
-    await ensureLoaded(['tolls']);
-    const charges = data.tolls.filter((t) => inRange(t.date, range));
-    let businessTotal = 0, personalTotal = 0, unreviewedTotal = 0, total = 0;
-    let businessCount = 0, personalCount = 0, unreviewedCount = 0;
-    charges.forEach((t) => {
-      total += t.amount;
-      if (t.status === 'business') { businessTotal += t.amount; businessCount++; }
-      else if (t.status === 'personal') { personalTotal += t.amount; personalCount++; }
-      else { unreviewedTotal += t.amount; unreviewedCount++; }
-    });
-    const money = (n) => `$${n.toFixed(2)}`;
-    const pct = (n) => total ? `${Math.round((n / total) * 100)}%` : '0%';
-    body.innerHTML = statLine(range, `denominator: ${charges.length} toll charges with a date in range`) + `
-      <div class="big">
-        <div><div class="v n">${money(total)}</div><div class="k">Total toll spend</div></div>
-        <div><div class="v n">${money(businessTotal)}</div><div class="k">Business (${pct(businessTotal)})</div></div>
-        <div><div class="v hot">${money(personalTotal)}</div><div class="k">Personal — deducted (${pct(personalTotal)})</div></div>
-        <div><div class="v n">${money(unreviewedTotal)}</div><div class="k">Not yet reviewed (${pct(unreviewedTotal)})</div></div>
-      </div>
-      ${unreviewedCount > 0 ? `<p class="dim" style="font-size:12px;margin:-6px 0 16px">${unreviewedCount} charge(s) in this range haven't been marked business or personal yet in Toll Tracker — the split above will shift once they are.</p>` : ''}
-      <div class="card">
-        <div class="card-h"><h3>By status</h3><span></span></div>
-        <table>
-          <thead><tr><th>Status</th><th>Charges</th><th>Amount</th></tr></thead>
-          <tbody>
-            <tr><td>Business</td><td class="mono">${businessCount}</td><td class="mono">${money(businessTotal)}</td></tr>
-            <tr><td>Personal (deducted from pay)</td><td class="mono">${personalCount}</td><td class="mono">${money(personalTotal)}</td></tr>
-            <tr><td>Not yet reviewed</td><td class="mono">${unreviewedCount}</td><td class="mono">${money(unreviewedTotal)}</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="dim" style="font-size:11.5px;margin-top:10px">Full charge-by-charge detail, vehicle assignment, and review status live in <a href="tolls.html">Toll Tracker</a>.</p>
-    `;
-    lastCsv = [
-      ['Status', 'Charges', 'Amount'],
-      ['Business', businessCount, businessTotal.toFixed(2)],
-      ['Personal', personalCount, personalTotal.toFixed(2)],
-      ['Not yet reviewed', unreviewedCount, unreviewedTotal.toFixed(2)],
-    ];
-  }
-
-  else if (key === 'tollsdue') {
-    await ensureLoaded(['tolls']);
-    const charges = data.tolls.filter((t) => inRange(t.date, range));
-    const businessCharges = charges.filter((t) => t.status === 'business');
-    const businessTotal = businessCharges.reduce((s, t) => s + t.amount, 0);
-    const unreviewedCount = charges.filter((t) => t.status !== 'business' && t.status !== 'personal').length;
-    const money = (n) => `$${n.toFixed(2)}`;
-    body.innerHTML = statLine(range, `denominator: ${businessCharges.length} confirmed-business toll charges with a date in range`) + `
-      <div class="big">
-        <div><div class="v n">${money(businessTotal)}</div><div class="k">Toll amount due — business charges only</div></div>
-      </div>
-      ${unreviewedCount > 0 ? `<p class="dim" style="font-size:12px;margin:-6px 0 0">${unreviewedCount} charge(s) in this range are not yet marked business or personal in Toll Tracker and are not included above.</p>` : ''}
-    `;
-    lastCsv = [['Toll amount due (business only)'], [businessTotal.toFixed(2)]];
-  }
-
-  else if (key === 'tollsafterhours') {
-    await ensureLoaded(['tolls', 'employees']);
-    const money = (n) => `$${n.toFixed(2)}`;
-    const empName = (id) => {
-      const e = data.employees.find((x) => x.id === id);
-      return e ? `${e.first_name} ${e.last_name}` : (id ? 'Unknown' : 'Unassigned');
-    };
-    const empDivision = (id) => (data.employees.find((x) => x.id === id) || {}).division || '—';
-    // 5:00 AM–3:59 PM is the crew workday for this landscaping company;
-    // everything outside that — evening, overnight, and before 5 AM — is
-    // "after hours". The two bands together cover all 24 hours, so every
-    // charge with a time on file lands in exactly one of them.
-    function hourOf(timeStr) {
-      const h = parseInt((timeStr || '').split(':')[0], 10);
-      return Number.isNaN(h) ? null : h;
-    }
-    function timeLabel(timeStr) {
-      const [h, m] = (timeStr || '').split(':').map(Number);
-      if (Number.isNaN(h) || Number.isNaN(m)) return '—';
-      const period = h >= 12 ? 'PM' : 'AM';
-      const h12 = h % 12 === 0 ? 12 : h % 12;
-      return `${h12}:${String(m).padStart(2, '0')} ${period}`;
-    }
-    const charges = data.tolls.filter((t) => inRange(t.date, range));
-    const businessCharges = [];
-    const afterHoursCharges = [];
-    const noTimeCharges = [];
-    charges.forEach((t) => {
-      const h = hourOf(t.time);
-      if (h === null) noTimeCharges.push(t);
-      else if (h >= 5 && h < 16) businessCharges.push(t);
-      else afterHoursCharges.push(t);
-    });
-    const byDateTime = (a, b) => (a.date + a.time).localeCompare(b.date + b.time);
-    businessCharges.sort(byDateTime);
-    afterHoursCharges.sort(byDateTime);
-
-    function section(title, rangeLabel, rows) {
-      const total = rows.reduce((s, t) => s + t.amount, 0);
-      return `
-      <div class="card" style="margin-bottom:16px">
-        <div class="card-h"><h3>${title}</h3><span>${rangeLabel}</span></div>
-        <table>
-          <thead><tr><th>Date</th><th>Time</th><th>Employee</th><th>Division</th><th>Location</th><th>Amount</th></tr></thead>
-          <tbody>
-            ${rows.length ? rows.map((t) => `
-              <tr>
-                <td class="mono">${formatDate(t.date)}</td>
-                <td class="mono">${timeLabel(t.time)}</td>
-                <td>${escapeHtml(empName(t.emp_id))}</td>
-                <td>${escapeHtml(empDivision(t.emp_id))}</td>
-                <td>${escapeHtml(t.location) || '—'}</td>
-                <td class="mono">${money(t.amount)}</td>
-              </tr>
-            `).join('') : '<tr><td colspan="6" class="dim">None in range.</td></tr>'}
-          </tbody>
-          ${rows.length ? `<tfoot><tr><td colspan="4"></td><td><b>${rows.length} charge${rows.length === 1 ? '' : 's'}</b></td><td class="mono"><b>${money(total)}</b></td></tr></tfoot>` : ''}
-        </table>
       </div>`;
-    }
+    }).join('');
 
-    const grandTotal = charges.reduce((s, t) => s + t.amount, 0);
-    body.innerHTML = statLine(range, `denominator: ${charges.length} toll charges with a date in range`) + `
-      <div class="big" style="margin-bottom:16px">
-        <div><div class="v n">${afterHoursCharges.length}</div><div class="k">After-hours charges</div></div>
-        <div><div class="v hot">${money(afterHoursCharges.reduce((s, t) => s + t.amount, 0))}</div><div class="k">After-hours amount</div></div>
-        <div><div class="v n">${businessCharges.length}</div><div class="k">Business-hours charges</div></div>
-        <div><div class="v n">${money(grandTotal)}</div><div class="k">Total, all charges</div></div>
-      </div>
-      ${section('After hours', '4:00 PM – 4:59 AM', afterHoursCharges)}
-      ${section('Business hours', '5:00 AM – 3:59 PM', businessCharges)}
-      ${noTimeCharges.length ? `<p class="dim" style="font-size:12px">${noTimeCharges.length} charge(s) in range have no time on file and aren't included in either band above.</p>` : ''}
-      <p class="dim" style="font-size:11.5px;margin-top:10px">Full charge-by-charge detail, vehicle assignment, and review status live in <a href="tolls.html">Toll Tracker</a>.</p>
-    `;
-    lastCsv = [
-      ['Band', 'Date', 'Time', 'Employee', 'Division', 'Location', 'Amount'],
-      ...afterHoursCharges.map((t) => ['After hours', t.date, t.time, empName(t.emp_id), empDivision(t.emp_id), t.location, t.amount.toFixed(2)]),
-      ...businessCharges.map((t) => ['Business hours', t.date, t.time, empName(t.emp_id), empDivision(t.emp_id), t.location, t.amount.toFixed(2)]),
-    ];
+    // Show insight row
+    const insightRow = document.getElementById('comp-insight-row');
+    if (insightRow && bestKey) {
+      insightRow.style.display = 'grid';
+      const bestLabel = COMPETENCIES.find(c=>c.key===bestKey)?.label || bestKey;
+      const worstLabel = COMPETENCIES.find(c=>c.key===worstKey)?.label || worstKey;
+      document.getElementById('comp-strength-name').textContent = bestLabel;
+      document.getElementById('comp-strength-score').textContent = `Avg mgr rating: ${bestVal.toFixed(2)} / 5`;
+      document.getElementById('comp-focus-name').textContent = worstLabel;
+      document.getElementById('comp-focus-score').textContent = `Avg mgr rating: ${worstVal.toFixed(2)} / 5 — prioritize for next cycle`;
+    }
   }
 
-  else if (key === 'tollsbyemployee') {
-    await ensureLoaded(['tolls', 'employees']);
-    const money = (n) => `$${n.toFixed(2)}`;
-    const empId = document.getElementById('report-emp-select').value;
-    if (!empId) {
-      body.innerHTML = statLine(range, 'denominator: choose an employee above')
-        + '<p class="dim">Choose an employee above to see their full toll charge history.</p>';
-      lastCsv = [['Choose an employee']];
-    } else {
-      const emp = data.employees.find((e) => e.id === empId);
-      const charges = data.tolls.filter((t) => t.emp_id === empId && inRange(t.date, range))
-        .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-      const businessTotal = charges.filter((t) => t.status === 'business').reduce((s, t) => s + t.amount, 0);
-      const personalTotal = charges.filter((t) => t.status === 'personal').reduce((s, t) => s + t.amount, 0);
-      const unreviewed = charges.filter((t) => t.status !== 'business' && t.status !== 'personal');
-      const total = charges.reduce((s, t) => s + t.amount, 0);
-      body.innerHTML = statLine(range, `denominator: ${charges.length} toll charges for ${escapeHtml(`${emp.first_name} ${emp.last_name}`)} with a date in range`) + `
-        <div class="big" style="margin-bottom:16px">
-          <div><div class="v n">${money(total)}</div><div class="k">Total, all charges</div></div>
-          <div><div class="v n">${money(businessTotal)}</div><div class="k">Business</div></div>
-          <div><div class="v hot">${money(personalTotal)}</div><div class="k">Personal</div></div>
-          <div><div class="v n">${money(unreviewed.reduce((s, t) => s + t.amount, 0))}</div><div class="k">Not yet reviewed (${unreviewed.length})</div></div>
+  // ── Group completion chart ────────────────────────────────────────────────
+  function renderGroupChart(elId, reviews, employees, field) {
+    const el = document.getElementById(elId);
+    const groups = {};
+    reviews.forEach(r => {
+      const emp = employees[r.employeeId];
+      const key = emp?.[field] || 'Unknown';
+      if (!groups[key]) groups[key] = { total: 0, done: 0 };
+      groups[key].total++;
+      if (r.status === 'completed') groups[key].done++;
+    });
+    const sorted = Object.entries(groups).sort((a,b) => b[1].total - a[1].total);
+    if (!sorted.length) { el.innerHTML = '<div class="empty-block">No data</div>'; return; }
+    const maxTotal = Math.max(...sorted.map(([,v]) => v.total));
+    el.innerHTML = sorted.map(([label, { total, done }]) => {
+      const pct = total ? Math.round(done/total*100) : 0;
+      const barW = total ? (total/maxTotal*100) : 0;
+      const fillCls = pct >= 80 ? 'done' : pct >= 40 ? '' : 'low';
+      return `<div class="bar-row">
+        <div class="bar-row-label" title="${escHtml(label)}">${escHtml(label)}</div>
+        <div class="bar-track"><div class="bar-fill ${fillCls}" style="width:${barW}%"></div></div>
+        <div class="bar-pct">${pct}%</div>
+      </div>`;
+    }).join('');
+  }
+
+  // ── Score distribution ───────────────────────────────────────────────────
+  function renderScoreDist(scored) {
+    const el = document.getElementById('score-dist');
+    if (!scored.length) { el.innerHTML = '<div class="empty-block" style="flex:1">No completed reviews yet</div>'; return; }
+
+    const labels = {1:'Unsatisfactory', 2:'Needs Improvement', 3:'Meets Expectations', 4:'Exceeds', 5:'Exceptional'};
+    const counts = {1:0, 2:0, 3:0, 4:0, 5:0};
+    // Bucket scores: <1.5→1, 1.5–2.5→2, 2.5–3.5→3, 3.5–4.5→4, ≥4.5→5
+    scored.forEach(({score}) => {
+      const bucket = score < 1.5 ? 1 : score < 2.5 ? 2 : score < 3.5 ? 3 : score < 4.5 ? 4 : 5;
+      counts[bucket]++;
+    });
+    const maxCount = Math.max(...Object.values(counts), 1);
+    el.innerHTML = [1,2,3,4,5].map(s => {
+      const h = Math.round(counts[s]/maxCount*110);
+      return `<div class="score-col">
+        <div class="score-bar-wrap"><div class="score-bar s${s}" style="height:${h}px"></div></div>
+        <div class="score-label">${s}</div>
+        <div class="score-count">${counts[s]}</div>
+        <div class="score-desc">${labels[s].split(' ')[0]}</div>
+      </div>`;
+    }).join('');
+
+    const total = scored.length;
+    const avg   = (scored.reduce((a,x)=>a+x.score,0)/total).toFixed(2);
+    document.getElementById('score-dist-note').textContent = `${total} scored reviews · Average: ${avg} / 5`;
+  }
+
+  // ── Dept score table ─────────────────────────────────────────────────────
+  function renderDeptScoreTable(scored, employees) {
+    const tbody = document.getElementById('dept-score-tbody');
+    const depts = {};
+    scored.forEach(({r, score}) => {
+      const emp  = employees[r.employeeId];
+      const dept = emp?.department || 'Unknown';
+      if (!depts[dept]) depts[dept] = { sum: 0, count: 0 };
+      depts[dept].sum += score;
+      depts[dept].count++;
+    });
+    const rows = Object.entries(depts).sort((a,b) => b[1].sum/b[1].count - a[1].sum/a[1].count);
+    if (!rows.length) { tbody.innerHTML = '<tr><td colspan="3" class="empty-block">No scored reviews</td></tr>'; return; }
+    tbody.innerHTML = rows.map(([dept, { sum, count }]) => {
+      const avg = (sum/count).toFixed(1);
+      const cls = avg >= 4 ? 'sp-high' : avg >= 3 ? 'sp-mid' : 'sp-low';
+      const barW = (avg/5*100).toFixed(0);
+      return `<tr>
+        <td>${escHtml(dept)}</td>
+        <td>
+          <span class="score-pill ${cls}">${avg}</span>
+          <span class="mini-bar-wrap"><span class="mini-bar-fill" style="width:${barW}%"></span></span>
+        </td>
+        <td style="color:var(--gray-400)">${count}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // ── Employee Voice ────────────────────────────────────────────────────────
+  function renderEmployeeVoice(reviews, employees) {
+    // Self-align summary cards
+    const withBoth = reviews.filter(r =>
+      r.selfEval?.ratings && Object.keys(r.selfEval.ratings).length &&
+      r.managerEval?.ratings && Object.keys(r.managerEval.ratings).length
+    ).map(r => {
+      const selfAvg = avgRatings(r.selfEval.ratings);
+      const mgrAvg  = avgRatings(r.managerEval.ratings);
+      return { r, selfAvg, mgrAvg, gap: selfAvg - mgrAvg };
+    }).filter(x => x.selfAvg !== null && x.mgrAvg !== null);
+
+    const alignRow = document.getElementById('self-align-row');
+    if (withBoth.length) {
+      const overEval  = [...withBoth].sort((a,b) => b.gap - a.gap)[0];
+      const underEval = [...withBoth].sort((a,b) => a.gap - b.gap)[0];
+      const overEmp   = employees[overEval.r.employeeId];
+      const underEmp  = employees[underEval.r.employeeId];
+      alignRow.innerHTML = `
+        <div class="report-card">
+          <h2>
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+            Self vs. Manager Rating Alignment
+          </h2>
+          <div style="margin-bottom:1rem">
+            <div style="font-size:0.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:0.5rem">Over Self-Evaluators (rated themselves higher than manager)</div>
+            ${withBoth.filter(x => x.gap > 0.3).sort((a,b)=>b.gap-a.gap).slice(0,3).map(x => {
+              const e = employees[x.r.employeeId];
+              return `<div style="display:flex;align-items:center;justify-content:space-between;padding:0.5rem 0;border-bottom:1px solid var(--border2)">
+                <span style="font-size:0.8125rem;font-weight:600;color:var(--text)">${escHtml(fullName(e))}</span>
+                <span style="font-size:0.75rem;color:var(--yellow);font-weight:700">Self ${x.selfAvg.toFixed(1)} vs Mgr ${x.mgrAvg.toFixed(1)} (+${x.gap.toFixed(1)})</span>
+              </div>`;
+            }).join('') || '<div style="font-size:0.8rem;color:var(--muted);padding:0.5rem 0">None — all employees aligned or below</div>'}
+          </div>
+          <div>
+            <div style="font-size:0.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:0.5rem">Under Self-Evaluators (rated themselves lower than manager)</div>
+            ${withBoth.filter(x => x.gap < -0.3).sort((a,b)=>a.gap-b.gap).slice(0,3).map(x => {
+              const e = employees[x.r.employeeId];
+              return `<div style="display:flex;align-items:center;justify-content:space-between;padding:0.5rem 0;border-bottom:1px solid var(--border2)">
+                <span style="font-size:0.8125rem;font-weight:600;color:var(--text)">${escHtml(fullName(e))}</span>
+                <span style="font-size:0.75rem;color:var(--info);font-weight:700">Self ${x.selfAvg.toFixed(1)} vs Mgr ${x.mgrAvg.toFixed(1)} (${x.gap.toFixed(1)})</span>
+              </div>`;
+            }).join('') || '<div style="font-size:0.8rem;color:var(--muted);padding:0.5rem 0">None — all employees aligned or above</div>'}
+          </div>
         </div>
-        <p class="dim no-print" style="font-size:11.5px;margin:-6px 0 14px">
-          Checking Business or Personal here writes straight to that charge — same field Toll Tracker's "Enter a
-          returned sheet" uses. Only check these off a charge you've actually confirmed (the driver's signed sheet,
-          or other proof) — this doesn't require one the way Toll Tracker's entry flow does.
-        </p>
-        <table>
-          <thead><tr><th>Date</th><th>Time</th><th>Location</th><th>Amount</th><th class="no-print">Business</th><th class="no-print">Personal</th><th class="print-only">Status</th></tr></thead>
-          <tbody id="tbe-rows">
-            ${charges.length ? charges.map((t) => `
-              <tr>
-                <td class="mono">${formatDate(t.date)}</td>
-                <td class="mono">${t.time || '—'}</td>
-                <td>${escapeHtml(t.location) || '—'}</td>
-                <td class="mono">${money(t.amount)}</td>
-                <td class="no-print"><input type="checkbox" class="tbe-biz" data-id="${t.id}" ${t.status === 'business' ? 'checked' : ''}></td>
-                <td class="no-print"><input type="checkbox" class="tbe-per" data-id="${t.id}" ${t.status === 'personal' ? 'checked' : ''}></td>
-                <td class="print-only">${t.status === 'business' ? 'Business' : t.status === 'personal' ? 'Personal' : 'Not reviewed'}</td>
-              </tr>
-            `).join('') : '<tr><td colspan="7" class="dim">No charges for this employee in range.</td></tr>'}
-          </tbody>
-        </table>
-        <p class="dim" style="font-size:11.5px;margin-top:10px">Signed review sheets and per-statement detail live in <a href="tolls.html">Toll Tracker</a>.</p>
-      `;
-      async function setStatus(id, status) {
-        try {
-          await updateDoc(doc(db, 'tolls', id), { status, entered_by: profile.uid, entered_at: serverTimestamp() });
-          const rec = data.tolls.find((t) => t.id === id);
-          if (rec) rec.status = status;
-          renderReport(currentKey);
-        } catch (err) {
-          console.error(err);
-          showToast('Could not save — ' + err.message, 'error');
+        <div class="report-card">
+          <h2>
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Self-Evaluation Score Summary
+          </h2>
+          <div style="display:flex;flex-direction:column;gap:0.5rem">
+            ${[...withBoth].sort((a,b)=>b.selfAvg-a.selfAvg).map(x => {
+              const e = employees[x.r.employeeId];
+              const barW = (x.selfAvg/5*100).toFixed(0);
+              const mW   = (x.mgrAvg/5*100).toFixed(0);
+              return `<div style="margin-bottom:0.4rem">
+                <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:3px">
+                  <span style="font-weight:600;color:var(--text)">${escHtml(fullName(e))}</span>
+                  <span style="color:var(--muted)">Self ${x.selfAvg.toFixed(1)} / Mgr ${x.mgrAvg.toFixed(1)}</span>
+                </div>
+                <div style="height:6px;background:var(--border2);border-radius:99px;overflow:visible;position:relative;margin-bottom:2px">
+                  <div style="height:6px;width:${barW}%;background:#93c5fd;border-radius:99px"></div>
+                </div>
+                <div style="height:6px;background:var(--border2);border-radius:99px;overflow:hidden">
+                  <div style="height:6px;width:${mW}%;background:var(--green);border-radius:99px"></div>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    } else {
+      alignRow.innerHTML = '<div class="report-card" style="grid-column:1/-1"><div class="empty-block">No self-evaluation data yet.</div></div>';
+    }
+
+    // Voice table — all reviews with a self-eval submitted and a known employee
+    const withSelf = reviews.filter(r =>
+      employees[r.employeeId] &&
+      (r.selfEval?.submitted || r.selfEval?.q1 || r.selfEval?.q2)
+    );
+    const tbody = document.getElementById('voice-tbody');
+    if (!withSelf.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-block">No submitted self-evaluations yet</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = withSelf.map(r => {
+      const emp     = employees[r.employeeId];
+      const selfAvg = avgRatings(r.selfEval?.ratings);
+      const mgrAvg  = avgRatings(r.managerEval?.ratings);
+      const gap     = (selfAvg !== null && mgrAvg !== null) ? (selfAvg - mgrAvg) : null;
+      const gapTxt  = gap !== null ? (gap >= 0 ? `+${gap.toFixed(1)}` : gap.toFixed(1)) : '—';
+      const gapClr  = gap === null ? 'var(--muted)' : Math.abs(gap) > 0.5 ? 'var(--yellow)' : 'var(--green-mid)';
+      const sBadgeCls = selfAvg===null ? '' : selfAvg>=4?'sp-high':selfAvg>=3?'sp-mid':'sp-low';
+      const mBadgeCls = mgrAvg===null  ? '' : mgrAvg>=4?'sp-high':mgrAvg>=3?'sp-mid':'sp-low';
+      return `<tr>
+        <td>
+          <div class="voice-emp-name">${escHtml(fullName(emp))}</div>
+          <div class="voice-dept">${escHtml(emp?.department||'')}</div>
+        </td>
+        <td>${selfAvg!==null?`<span class="self-score-badge score-pill ${sBadgeCls}">${selfAvg.toFixed(1)}</span>`:'—'}</td>
+        <td>${mgrAvg!==null?`<span class="self-score-badge score-pill ${mBadgeCls}">${mgrAvg.toFixed(1)}</span>`:'—'}</td>
+        <td style="font-weight:700;color:${gapClr}">${gapTxt}</td>
+        <td class="voice-text">${escHtml(truncate(r.selfEval?.q1))}</td>
+        <td class="voice-text">${escHtml(truncate(r.selfEval?.q2))}</td>
+        <td class="voice-text">${escHtml(truncate(r.selfEval?.q4))}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // ── Department Intelligence ───────────────────────────────────────────────
+  function renderDeptIntel(reviews, completed, employees) {
+    const grid = document.getElementById('dept-intel-grid');
+    const depts = {};
+
+    reviews.forEach(r => {
+      const emp  = employees[r.employeeId];
+      if (!emp) return;
+      const dept = emp.department || 'Unknown';
+      if (!depts[dept]) depts[dept] = { emps: new Set(), reviews: [], completed: [] };
+      depts[dept].emps.add(r.employeeId);
+      depts[dept].reviews.push(r);
+      if (r.status === 'completed') depts[dept].completed.push(r);
+    });
+
+    if (!Object.keys(depts).length) {
+      grid.innerHTML = '<div class="report-card" style="grid-column:1/-1"><div class="empty-block">No department data available.</div></div>';
+      return;
+    }
+
+    grid.innerHTML = Object.entries(depts).sort((a,b) => b[1].reviews.length - a[1].reviews.length).map(([dept, d]) => {
+      const scoredHere = d.completed.map(r => ({ r, score: reviewScore(r) })).filter(x => x.score !== null);
+      const avgSc = scoredHere.length ? scoredHere.reduce((a,x)=>a+x.score,0)/scoredHere.length : null;
+      const compRate = d.reviews.length ? Math.round(d.completed.length/d.reviews.length*100) : 0;
+      const scCls = avgSc===null?'mid':avgSc>=4?'hi':avgSc>=3?'mid':'lo';
+
+      // Best and lowest in dept
+      const topInDept = scoredHere.length ? [...scoredHere].sort((a,b)=>b.score-a.score)[0] : null;
+      const botInDept = scoredHere.length ? [...scoredHere].sort((a,b)=>a.score-b.score)[0] : null;
+      const topEmp = topInDept ? employees[topInDept.r.employeeId] : null;
+      const botEmp = botInDept && botInDept.r.employeeId !== topInDept?.r.employeeId ? employees[botInDept.r.employeeId] : null;
+
+      // Best competency in this dept
+      const compSums = {}, compCnts = {};
+      d.completed.forEach(r => {
+        const mr = r.managerEval?.ratings || {};
+        COMPETENCIES.forEach(c => {
+          const v = Number(mr[c.key]);
+          if (v >= 1 && v <= 5) {
+            compSums[c.key] = (compSums[c.key]||0) + v;
+            compCnts[c.key] = (compCnts[c.key]||0) + 1;
+          }
+        });
+      });
+      let deptBestComp = null, deptBestVal = -1, deptWorstComp = null, deptWorstVal = 6;
+      COMPETENCIES.forEach(c => {
+        if (!compCnts[c.key]) return;
+        const avg = compSums[c.key]/compCnts[c.key];
+        if (avg > deptBestVal)  { deptBestVal = avg; deptBestComp = c.label; }
+        if (avg < deptWorstVal) { deptWorstVal = avg; deptWorstComp = c.label; }
+      });
+
+      return `<div class="dept-card">
+        <div class="dept-card-head">
+          <div class="dept-card-name">${escHtml(dept)}</div>
+          <div class="dept-card-score ${scCls}">${avgSc!==null?avgSc.toFixed(1):'—'}<span style="font-size:0.7rem;font-weight:600;opacity:.5">/5</span></div>
+        </div>
+        <div class="dept-card-meta">${d.emps.size} employee${d.emps.size!==1?'s':''} · ${d.completed.length}/${d.reviews.length} reviews completed</div>
+        ${topEmp ? `<div class="dept-insight"><span class="dept-insight-icon">🏆</span><span><strong>Top performer:</strong> ${escHtml(fullName(topEmp))} (${topInDept.score.toFixed(1)}/5)</span></div>` : ''}
+        ${botEmp ? `<div class="dept-insight"><span class="dept-insight-icon">📌</span><span><strong>Needs attention:</strong> ${escHtml(fullName(botEmp))} (${botInDept.score.toFixed(1)}/5)</span></div>` : ''}
+        ${deptBestComp ? `<div class="dept-insight"><span class="dept-insight-icon">✅</span><span><strong>Strength:</strong> ${escHtml(deptBestComp)} (${deptBestVal.toFixed(1)}/5)</span></div>` : ''}
+        ${deptWorstComp && deptWorstComp !== deptBestComp ? `<div class="dept-insight"><span class="dept-insight-icon">📈</span><span><strong>Growth area:</strong> ${escHtml(deptWorstComp)} (${deptWorstVal.toFixed(1)}/5)</span></div>` : ''}
+        <div class="dept-prog-bar"><div class="dept-prog-fill" style="width:${compRate}%"></div></div>
+        <div style="font-size:0.7rem;color:var(--muted);margin-top:0.35rem">${compRate}% completion rate</div>
+      </div>`;
+    }).join('');
+  }
+
+  // ── Payroll Impact ────────────────────────────────────────────────────────
+  function renderPayrollImpact(employees, reviews) {
+    const HRS = 2080;
+    const fmt$ = v => '$' + Math.round(v).toLocaleString('en-US');
+    const fmtRate = (rate, isSal) => isSal
+      ? '$' + Math.round(rate).toLocaleString('en-US') + '/yr'
+      : '$' + Number(rate).toFixed(2) + '/hr';
+
+    // Build lookup: employeeId → completed review with approvedIncrease
+    const approvedMap = {};
+    const completedMap = {};
+    reviews.forEach(r => {
+      if (!r.employeeId) return;
+      if (r.status === 'completed') {
+        completedMap[r.employeeId] = r;
+        if (r.approvedIncrease?.newRate != null) {
+          approvedMap[r.employeeId] = r.approvedIncrease;
         }
       }
-      document.querySelectorAll('.tbe-biz').forEach((cb) => cb.addEventListener('change', () => setStatus(cb.dataset.id, cb.checked ? 'business' : '')));
-      document.querySelectorAll('.tbe-per').forEach((cb) => cb.addEventListener('change', () => setStatus(cb.dataset.id, cb.checked ? 'personal' : '')));
-      lastCsv = [
-        ['Date', 'Time', 'Location', 'Amount', 'Status'],
-        ...charges.map((t) => [t.date, t.time, t.location, t.amount.toFixed(2), t.status === 'business' ? 'Business' : t.status === 'personal' ? 'Personal' : 'Not reviewed']),
-      ];
-    }
+    });
+
+    let curTotal = 0, newTotal = 0, pendingCount = 0;
+    const rows = [];
+
+    const empList = Object.values(employees).filter(e => e.status !== 'inactive');
+    empList.sort((a,b) => (a.lastName||'').localeCompare(b.lastName||''));
+
+    empList.forEach(emp => {
+      const isSal = emp.payType === 'salary';
+      const curRate = emp.currentRate ? Number(emp.currentRate) : null;
+      if (curRate == null) return; // skip employees with no pay data
+
+      const curAnnual = isSal ? curRate : curRate * HRS;
+      curTotal += curAnnual;
+
+      const ai = approvedMap[emp.id];
+      const hasReview = !!completedMap[emp.id];
+      let newRate = null, newAnnual = null, dollarInc = null, pctInc = null, status = '';
+
+      if (ai) {
+        newRate = Number(ai.newRate);
+        newAnnual = isSal ? newRate : newRate * HRS;
+        dollarInc = newAnnual - curAnnual;
+        pctInc = curAnnual > 0 ? (dollarInc / curAnnual) * 100 : 0;
+        newTotal += newAnnual;
+        status = '<span style="color:var(--green-mid);font-weight:600">Approved</span>';
+      } else {
+        newTotal += curAnnual; // no change approved yet
+        if (hasReview) {
+          pendingCount++;
+          status = '<span style="color:var(--amber,#f59e0b);font-weight:600">Pending</span>';
+        } else {
+          status = '<span style="color:var(--text-muted)">No Review</span>';
+        }
+      }
+
+      const pctCls = pctInc == null ? '' : pctInc >= 5 ? 'color:var(--green-mid)' : pctInc >= 2 ? 'color:var(--blue-mid,#3b82f6)' : 'color:var(--text-muted)';
+
+      rows.push(`<tr>
+        <td>${emp.firstName||''} ${emp.lastName||''}</td>
+        <td>${emp.department||'—'}</td>
+        <td>${isSal ? 'Salary' : 'Hourly'}</td>
+        <td>${fmtRate(curRate, isSal)}</td>
+        <td style="font-variant-numeric:tabular-nums">${fmt$(curAnnual)}</td>
+        <td>${newRate != null ? fmtRate(newRate, isSal) : '—'}</td>
+        <td style="font-variant-numeric:tabular-nums">${newAnnual != null ? fmt$(newAnnual) : '—'}</td>
+        <td style="font-variant-numeric:tabular-nums;${pctCls}">${dollarInc != null ? fmt$(dollarInc) : '—'}</td>
+        <td style="${pctCls}">${pctInc != null ? pctInc.toFixed(1) + '%' : '—'}</td>
+        <td>${status}</td>
+      </tr>`);
+    });
+
+    // KPI cards
+    const diffAmt = newTotal - curTotal;
+    const diffPct = curTotal > 0 ? (diffAmt / curTotal) * 100 : 0;
+    document.getElementById('pr-current').textContent = fmt$(curTotal);
+    document.getElementById('pr-new').textContent = fmt$(newTotal);
+    document.getElementById('pr-diff').textContent = fmt$(diffAmt);
+    document.getElementById('pr-diff-pct').textContent = diffPct.toFixed(1) + '% increase';
+    document.getElementById('pr-pending').textContent = pendingCount;
+
+    // Table
+    const tbody = document.getElementById('payroll-tbody');
+    tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="10" class="empty-block">No employee pay data found.</td></tr>';
+
+    // Footer
+    const foot = document.getElementById('payroll-foot');
+    foot.style.display = '';
+    document.getElementById('pr-foot-current').textContent = fmt$(curTotal);
+    document.getElementById('pr-foot-new').textContent = fmt$(newTotal);
+    document.getElementById('pr-foot-diff').textContent = (diffAmt >= 0 ? '+' : '') + fmt$(diffAmt) + ' (' + diffPct.toFixed(1) + '%)';
   }
 
-  else if (key === 'attendance') {
-    await ensureLoaded(['attendance', 'employees']);
-    const occs = data.attendance.filter((a) => inRange(a.date, range));
-    const ncns = occs.filter((o) => o.type === 'ncns').length;
-    const other = occs.length - ncns;
-    const byDivision = {};
-    occs.forEach((o) => { byDivision[o.division || 'Unspecified'] = (byDivision[o.division || 'Unspecified'] || 0) + 1; });
+  // ── Compensation ──────────────────────────────────────────────────────────
+  function renderCompSection(records, employees) {
+    const total = records.length;
+    document.getElementById('comp-total').textContent = total;
 
-    const empName = (id) => {
-      const e = data.employees.find((x) => x.id === id);
-      return e ? `${e.first_name} ${e.last_name}` : id;
+    if (!total) {
+      document.getElementById('comp-avg-pct').textContent    = '—';
+      document.getElementById('comp-total-dollar').textContent = '$0';
+      document.getElementById('comp-promotions').textContent  = '0';
+      document.getElementById('comp-tbody').innerHTML = '<tr><td colspan="7" class="empty-block">No compensation records for this year</td></tr>';
+      return;
+    }
+
+    const pcts = records.map(r => parseFloat(r.changePercent)).filter(n => !isNaN(n));
+    const avgPct = pcts.length ? (pcts.reduce((a,b)=>a+b,0)/pcts.length).toFixed(1) : '—';
+    document.getElementById('comp-avg-pct').textContent = avgPct !== '—' ? avgPct + '%' : '—';
+
+    const totalDollars = records.reduce((sum, r) => {
+      const prev = parseFloat(r.previousRate), next = parseFloat(r.newRate);
+      if (!isNaN(prev) && !isNaN(next)) {
+        const mult = r.payType === 'hourly' ? 2080 : 1;
+        return sum + (next - prev) * mult;
+      }
+      return sum;
+    }, 0);
+    document.getElementById('comp-total-dollar').textContent = '$' + Math.round(totalDollars).toLocaleString();
+    document.getElementById('comp-promotions').textContent = records.filter(r => r.changeType === 'promotion').length;
+
+    const sorted = [...records].sort((a,b) => (b.effectiveDate||'').localeCompare(a.effectiveDate||'')).slice(0, 15);
+    document.getElementById('comp-tbody').innerHTML = sorted.map(r => {
+      const emp = employees[r.employeeId];
+      const name = emp ? fullName(emp) : '—';
+      const pct  = r.changePercent ? `+${parseFloat(r.changePercent).toFixed(1)}%` : '—';
+      const typeLabel = { 'merit-increase': 'Merit', bonus: 'Bonus', promotion: 'Promotion', adjustment: 'Adjustment' }[r.changeType] || r.changeType || '—';
+      return `<tr>
+        <td style="font-weight:600">${escHtml(name)}</td>
+        <td><span class="type-badge">${escHtml(typeLabel)}</span></td>
+        <td style="color:var(--gray-600)">${r.previousRate ? '$' + parseFloat(r.previousRate).toFixed(2) : '—'}</td>
+        <td style="color:var(--gray-600)">${r.newRate ? '$' + parseFloat(r.newRate).toFixed(2) : '—'}</td>
+        <td style="font-weight:700;color:var(--success)">${pct}</td>
+        <td style="color:var(--gray-400)">${r.effectiveDate || '—'}</td>
+        <td style="color:var(--gray-600);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(r.notes||'')}">${escHtml(r.notes || '—')}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // ── Manager Upward Feedback ───────────────────────────────────────────────
+  function renderManagerFeedback(reviews, employees) {
+    const RATING_LABEL = { '5':'Excellent','4':'Good','3':'Average','2':'Below Average','1':'Poor' };
+    const ratingColor  = r => r >= 4 ? 'var(--green-mid)' : r >= 3 ? 'var(--blue-mid,#3b82f6)' : 'var(--error,#ef4444)';
+    const CATS = [
+      { key: 'mfbR1', label: 'Communication & Expectations' },
+      { key: 'mfbR2', label: 'Support & Helpfulness' },
+      { key: 'mfbR3', label: 'Field Awareness' },
+      { key: 'mfbR4', label: 'Recognition & Fairness' },
+      { key: 'mfbRating', label: 'Overall Leadership' },
+    ];
+
+    const withFeedback = reviews.filter(r =>
+      employees[r.employeeId] &&
+      (r.selfEval?.mfbRating || r.selfEval?.mfbR1 || r.selfEval?.mfbR2 ||
+       r.selfEval?.mfbR3 || r.selfEval?.mfbR4 || r.selfEval?.mfb1 || r.selfEval?.mfb2)
+    );
+
+    document.getElementById('mfb-count').textContent = withFeedback.length;
+
+    if (!withFeedback.length) {
+      document.getElementById('mfb-avg').textContent = '—';
+      document.getElementById('mfb-mgr-count').textContent = '0';
+      document.getElementById('mfb-mgr-grid').innerHTML =
+        '<div class="report-card"><div class="empty-block">No manager feedback submitted yet.</div></div>';
+      return;
+    }
+
+    const catAvg = (entries, key) => {
+      const vals = entries.map(x => x.r.selfEval?.[key]).filter(v => v).map(Number);
+      return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
     };
-    const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const byEmp = {};
-    occs.forEach((o) => {
-      if (!byEmp[o.emp_id]) byEmp[o.emp_id] = { ncns: 0, other: 0, days: {}, last: null };
-      const rec = byEmp[o.emp_id];
-      if (o.type === 'ncns') rec.ncns++; else rec.other++;
-      if (o.date) {
-        const day = WEEKDAYS[new Date(o.date + 'T00:00:00').getDay()];
-        rec.days[day] = (rec.days[day] || 0) + 1;
-        if (!rec.last || o.date > rec.last) rec.last = o.date;
-      }
+
+    // Avg overall rating across all
+    const overallAvgs = withFeedback.map(r => r.selfEval?.mfbRating).filter(v=>v).map(Number);
+    const avg = overallAvgs.length ? overallAvgs.reduce((a,b)=>a+b,0)/overallAvgs.length : null;
+    document.getElementById('mfb-avg').textContent = avg !== null ? avg.toFixed(1) : '—';
+    if (avg !== null) document.getElementById('mfb-avg').style.color = ratingColor(avg);
+
+    const byMgr = {};
+    withFeedback.forEach(r => {
+      const emp = employees[r.employeeId];
+      const mgrId = emp?.managerId || '__none__';
+      if (!byMgr[mgrId]) byMgr[mgrId] = { mgrId, entries: [] };
+      byMgr[mgrId].entries.push({ r, emp });
     });
-    const freqRows = Object.entries(byEmp)
-      .map(([empId, rec]) => {
-        const topDay = Object.entries(rec.days).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
-        return { empId, ...rec, total: rec.ncns + rec.other, topDay };
-      })
-      .sort((a, b) => b.total - a.total);
 
-    body.innerHTML = statLine(range, `denominator: ${occs.length} occurrences in range`) + `
-      <div class="big">
-        <div><div class="v n">${occs.length}</div><div class="k">Total occurrences</div></div>
-        <div><div class="v hot">${ncns}</div><div class="k">No Call No Show</div></div>
-        <div><div class="v n">${other}</div><div class="k">Other</div></div>
-      </div>
-      <div class="card">
-        <div class="card-h"><h3>Frequency by employee</h3><span>${freqRows.length} employees with occurrences</span></div>
-        <table>
-          <thead><tr><th>Employee</th><th>NCNS</th><th>Other</th><th>Total</th><th>Most common day</th><th>Last occurrence</th></tr></thead>
-          <tbody>
-            ${freqRows.length ? freqRows.map((r) => `
-              <tr>
-                <td>${empName(r.empId)}</td>
-                <td class="mono">${r.ncns}</td>
-                <td class="mono">${r.other}</td>
-                <td class="mono" style="font-weight:700">${r.total}</td>
-                <td class="mono">${r.topDay}</td>
-                <td class="mono">${formatDate(r.last)}</td>
-              </tr>
-            `).join('') : '<tr><td colspan="6" class="dim">No occurrences in range.</td></tr>'}
-          </tbody>
-        </table>
-      </div>
-    `;
-    lastCsv = [['Division', 'Count'], ...Object.entries(byDivision)];
-  }
+    document.getElementById('mfb-mgr-count').textContent = Object.keys(byMgr).filter(k => k !== '__none__').length;
 
-  else if (key === 'safety') {
-    await ensureLoaded(['incidents', 'employees', 'safety_meetings']);
-    const selectedMgr = document.getElementById('report-mgr-select').value;
-    const incs = data.incidents.filter((i) => inRange(i.date, range) && (!selectedMgr || i.supervisor === selectedMgr));
-    const cost = incs.reduce((s, i) => s + Number(i.cost || 0), 0);
-    const byType = {};
-    incs.forEach((i) => { byType[i.incident_type] = (byType[i.incident_type] || 0) + 1; });
+    const ratingBar = (val) => {
+      if (val === null) return '<span style="color:var(--muted);font-size:.75rem">—</span>';
+      const pct = (val / 5 * 100).toFixed(0);
+      const col = ratingColor(val);
+      return `<div style="display:flex;align-items:center;gap:.5rem">
+        <div style="flex:1;height:6px;background:var(--border2);border-radius:99px;overflow:hidden">
+          <div style="height:6px;width:${pct}%;background:${col};border-radius:99px"></div>
+        </div>
+        <span style="font-size:.75rem;font-weight:700;color:${col};min-width:2rem">${val.toFixed(1)}</span>
+      </div>`;
+    };
 
-    const empById = (id) => data.employees.find((e) => e.id === id);
-    const injuryTypes = {};
-    incs.filter((i) => i.incident_type === 'Injury' && i.injury_type).forEach((i) => {
-      injuryTypes[i.injury_type] = (injuryTypes[i.injury_type] || 0) + 1;
-    });
-    const empCounts = {};
-    incs.forEach((i) => { if (i.emp_id && !i.privacy_case) empCounts[i.emp_id] = (empCounts[i.emp_id] || 0) + 1; });
-    const empPairs = topN(empCounts).map(([id, c]) => [empById(id) ? `${empById(id).first_name} ${empById(id).last_name}` : id, c]);
-    const byDeptTotal = {}, byDeptNearMiss = {}, byDeptProperty = {}, byDivVehicle = {};
-    incs.forEach((i) => {
-      const dept = i.department || 'Unspecified';
-      byDeptTotal[dept] = (byDeptTotal[dept] || 0) + 1;
-      if (i.incident_type === 'Near miss') byDeptNearMiss[dept] = (byDeptNearMiss[dept] || 0) + 1;
-      if (i.incident_type === 'Company property damage' || i.incident_type === 'Client property damage') byDeptProperty[dept] = (byDeptProperty[dept] || 0) + 1;
-      if (i.incident_type === 'Vehicle accident') {
-        const div = i.division || 'Unspecified';
-        byDivVehicle[div] = (byDivVehicle[div] || 0) + 1;
-      }
-    });
-    const rankingsHtml = `
-      <div class="two" style="margin-bottom:16px">
-        <div class="card">
-          <div class="card-h"><h3>Most common injuries</h3></div>
-          ${rankHtml(topN(injuryTypes), 'No injuries in range.')}
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>Most frequent employees</h3></div>
-          ${rankHtml(empPairs, 'No incidents in range.')}
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>Department — total incidents</h3></div>
-          ${rankHtml(topN(byDeptTotal), 'No incidents in range.')}
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>Department — near misses</h3></div>
-          ${rankHtml(topN(byDeptNearMiss), 'No near misses in range.')}
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>Department — property damage</h3></div>
-          ${rankHtml(topN(byDeptProperty), 'No property damage in range.')}
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>Division — vehicle accidents</h3></div>
-          ${rankHtml(topN(byDivVehicle), 'No vehicle accidents in range.')}
-        </div>
-      </div>
-    `;
+    const grid = document.getElementById('mfb-mgr-grid');
+    grid.innerHTML = Object.values(byMgr).map(({ mgrId, entries }) => {
+      const mgr = employees[mgrId];
+      const mgrName = mgr ? `${mgr.firstName||''} ${mgr.lastName||''}`.trim() : 'Unassigned';
+      const mgrRole = mgr?.position || mgr?.role || '';
+      const mgrDept = mgr?.department || '';
 
-    // Period-over-period by division — same range length, immediately
-    // prior. Set a start and end date above (e.g. a quarter's worth) to
-    // see whether each branch improved or worsened.
-    const prev = previousRange(range);
-    let compareHtml = '<p class="dim">Set both a start and end date above to compare against the prior period of the same length.</p>';
-    let worstHtml = '';
-    if (prev) {
-      const prevIncs = data.incidents.filter((i) => inRange(i.date, prev));
-      const groupBy = (rows, field) => rows.reduce((acc, i) => {
-        const key2 = i[field] || 'Unspecified';
-        acc[key2] = (acc[key2] || 0) + 1;
-        return acc;
-      }, {});
-      const buildCompareTable = (field, label) => {
-        const cur = groupBy(incs, field);
-        const prv = groupBy(prevIncs, field);
-        const keys = [...new Set([...Object.keys(cur), ...Object.keys(prv)])].sort();
-        const rows = keys.map((k) => {
-          const c = cur[k] || 0, p = prv[k] || 0;
-          const delta = c - p;
-          const pct = p ? Math.round((delta / p) * 100) : (c ? 100 : 0);
-          return { k, c, p, delta, pct };
-        }).sort((a, b) => b.c - a.c);
-        return { rows, table: `
-          <div class="card" style="margin-bottom:16px">
-            <div class="card-h"><h3>${label} — this period vs. prior</h3><span>Prior: ${formatDate(prev.start)}–${formatDate(prev.end)}</span></div>
-            <table><tbody>
-              ${rows.map((r) => `
-                <tr>
-                  <td>${r.k}</td>
-                  <td class="mono" style="text-align:right">${r.c} now</td>
-                  <td class="mono dim" style="text-align:right">${r.p} prior</td>
-                  <td class="mono" style="text-align:right">
-                    ${r.delta === 0 ? '<span class="pill">No change</span>'
-                      : r.delta > 0 ? `<span class="pill bad">+${r.delta} (worse)</span>`
-                      : `<span class="pill ok">${r.delta} (improved)</span>`}
-                  </td>
-                </tr>
-              `).join('') || '<tr><td class="dim">No incidents in either period.</td></tr>'}
-            </tbody></table>
-          </div>
-        ` };
-      };
-      const byDivision = buildCompareTable('division', 'By division');
-      compareHtml = byDivision.table;
+      const mgrAvg = catAvg(entries, 'mfbRating');
 
-      const worstDivision = byDivision.rows.filter((r) => r.c > 0).sort((a, b) => b.delta - a.delta)[0];
-      worstHtml = worstDivision && worstDivision.delta > 0
-        ? `<div class="banner" style="background:var(--hover);border:1px solid var(--alertTx);color:var(--alertTx);padding:12px 16px;margin-bottom:16px;font-size:13px">
-             Worst trend: <b>${worstDivision.k}</b> went from ${worstDivision.p} to ${worstDivision.c} incidents (+${worstDivision.delta}) vs. the prior period.
-           </div>`
+      // Category averages panel
+      const catBars = CATS.map(c => {
+        const val = catAvg(entries, c.key);
+        return `<div style="margin-bottom:.55rem">
+          <div style="font-size:.68rem;font-weight:600;color:var(--text);margin-bottom:.25rem">${c.label}</div>
+          ${ratingBar(val)}
+        </div>`;
+      }).join('');
+
+      // Per-employee response rows
+      const rows = entries.map(({ r, emp }) => {
+        const empName = `${emp.firstName||''} ${emp.lastName||''}`.trim();
+        const cats = CATS.map(c => {
+          const v = r.selfEval?.[c.key];
+          return `<td style="text-align:center;padding:.4rem .35rem">
+            ${v ? `<span style="font-weight:700;color:${ratingColor(+v)}">${v}</span>` : '<span style="color:var(--muted)">—</span>'}
+          </td>`;
+        }).join('');
+        const mfb1 = r.selfEval?.mfb1 || '';
+        const mfb2 = r.selfEval?.mfb2 || '';
+        return `<tr style="border-bottom:1px solid var(--border2)">
+          <td style="padding:.5rem .5rem;font-weight:600;color:var(--text);font-size:.78rem;white-space:nowrap">
+            ${escHtml(empName)}
+            <div style="font-size:.68rem;color:var(--muted);font-weight:400">${escHtml(emp.department||'')}</div>
+          </td>
+          ${cats}
+          <td style="padding:.5rem .5rem;font-size:.74rem;color:var(--sub);font-style:italic">${escHtml(mfb1)||'<span style="color:var(--muted)">—</span>'}</td>
+          <td style="padding:.5rem .5rem;font-size:.74rem;color:var(--sub);font-style:italic">${escHtml(mfb2)||'<span style="color:var(--muted)">—</span>'}</td>
+        </tr>`;
+      }).join('');
+
+      const avgBadge = mgrAvg !== null
+        ? `<span style="font-size:1.1rem;font-weight:700;color:${ratingColor(mgrAvg)}">${mgrAvg.toFixed(1)}</span>
+           <span style="font-size:.75rem;color:var(--muted);margin-left:.3rem">/ 5 overall</span>`
         : '';
-    }
 
-    // Drill-down: every incident for the selected manager, in date order --
-    // not just the counts above. This is what "pull this data" means for a
-    // specific manager rather than the aggregate rankings everyone sees.
-    let detailHtml = '';
-    let detailCsv = null;
-    if (selectedMgr) {
-      const sorted = incs.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-      const detailRows = sorted.map((i) => {
-        const emp = empById(i.emp_id);
-        const who = i.privacy_case ? 'Privacy case' : (emp ? `${emp.first_name} ${emp.last_name}` : (i.emp_id || '—'));
-        const detail = i.incident_type === 'Injury'
-          ? [i.injury_type, i.body_part].filter(Boolean).join(' / ') || '—'
-          : (i.incident_type || '—');
-        const actions = i.corrective_actions || [];
-        const doneCount = actions.filter((a) => a.done).length;
-        const overdueCount = actions.filter((a) => !a.done && a.due && a.due < range.end).length;
-        return { i, who, detail, doneCount, overdueCount, actionsTotal: actions.length };
-      });
-      detailHtml = `
-        <div class="card" style="margin-bottom:16px">
-          <div class="card-h"><h3>Every incident — ${escapeHtml(selectedMgr)}</h3><span>${detailRows.length} in range</span></div>
-          <table><thead><tr>
-            <th>Date</th><th>Type</th><th>Employee</th><th>Injury / detail</th>
-            <th style="text-align:right">Recordable</th><th style="text-align:right">Days away</th><th style="text-align:right">Restricted</th>
-            <th>Corrective actions</th><th>Division / dept.</th>
-          </tr></thead><tbody>
-            ${detailRows.map((r) => `
-              <tr>
-                <td class="mono">${formatDate(r.i.date)}</td>
-                <td>${escapeHtml(r.i.incident_type || '—')}${r.i.fatality ? ' <span class="pill bad">Fatality</span>' : ''}</td>
-                <td>${escapeHtml(r.who)}</td>
-                <td>${escapeHtml(r.detail)}</td>
-                <td style="text-align:right">${r.i.recordable ? '<span class="pill bad">Yes</span>' : 'No'}</td>
-                <td class="mono" style="text-align:right">${r.i.days_away || 0}</td>
-                <td class="mono" style="text-align:right">${r.i.restricted_days || 0}</td>
-                <td>${r.actionsTotal ? `${r.doneCount}/${r.actionsTotal} done${r.overdueCount ? ` <span class="pill bad">${r.overdueCount} overdue</span>` : ''}` : '<span class="dim">None</span>'}</td>
-                <td class="dim">${escapeHtml(r.i.division || '—')}${r.i.department ? ` / ${escapeHtml(r.i.department)}` : ''}</td>
-              </tr>
-            `).join('') || '<tr><td colspan="9" class="dim">No incidents in range for this manager.</td></tr>'}
-          </tbody></table>
-        </div>
-      `;
-      detailCsv = [
-        ['Date', 'Type', 'Employee', 'Injury/detail', 'Recordable', 'Days away', 'Restricted days', 'Corrective actions done', 'Corrective actions total', 'Overdue', 'Division', 'Department'],
-        ...detailRows.map((r) => [r.i.date, r.i.incident_type || '', r.who, r.detail, r.i.recordable ? 'Yes' : 'No', r.i.days_away || 0, r.i.restricted_days || 0, r.doneCount, r.actionsTotal, r.overdueCount, r.i.division || '', r.i.department || '']),
-      ];
-    }
+      let coaching = '';
+      if (mgrAvg !== null && mgrAvg < 3) {
+        coaching = `<div style="margin-top:.75rem;padding:.65rem .9rem;background:rgba(239,68,68,.08);border-left:3px solid var(--error,#ef4444);border-radius:0 6px 6px 0;font-size:.78rem;color:var(--text)">
+          <strong>Coaching Recommended:</strong> Overall rating below 3.0 — schedule a 1:1 leadership conversation and build a targeted development plan for ${escHtml(mgrName)}.
+        </div>`;
+      } else if (mgrAvg !== null && mgrAvg < 4) {
+        coaching = `<div style="margin-top:.75rem;padding:.65rem .9rem;background:rgba(245,158,11,.08);border-left:3px solid var(--amber,#f59e0b);border-radius:0 6px 6px 0;font-size:.78rem;color:var(--text)">
+          <strong>Development Opportunity:</strong> Rating 3.0–3.9 — solid foundation with clear areas to grow. Review the lowest-scoring categories and discuss in next check-in.
+        </div>`;
+      } else if (mgrAvg !== null) {
+        coaching = `<div style="margin-top:.75rem;padding:.65rem .9rem;background:rgba(34,197,94,.08);border-left:3px solid var(--green-mid);border-radius:0 6px 6px 0;font-size:.78rem;color:var(--text)">
+          <strong>Strong Leadership:</strong> Team rates this manager 4.0+. Recognize this performance and consider as a mentor for developing leaders.
+        </div>`;
+      }
 
-    // Severity detail, corrective-action follow-through, and the
-    // prevention scorecard are all specific to one manager -- same as
-    // the drill-down above, these only render once one is picked.
-    let severityHtml = '', actionsHtml = '', scorecardHtml = '', resultsHtml = '';
-    if (selectedMgr) {
-      const TREATMENT_LEVEL_LABELS = { first_aid: 'First aid only', clinic: 'Clinic visit', er: 'ER visit', hospitalization: 'Hospitalization', refused: 'Treatment refused' };
-      const injuries = incs.filter((i) => i.incident_type === 'Injury');
-      const byTreatment = {};
-      injuries.forEach((i) => { if (i.treatment_level) byTreatment[i.treatment_level] = (byTreatment[i.treatment_level] || 0) + 1; });
-      const daysAwayTotal = incs.reduce((s, i) => s + Number(i.days_away || 0), 0);
-      const restrictedTotal = incs.reduce((s, i) => s + Number(i.restricted_days || 0), 0);
-      const fatalities = incs.filter((i) => i.fatality).length;
-      severityHtml = `
-        <div class="card" style="margin-bottom:16px">
-          <div class="card-h"><h3>Severity detail</h3><span>${injuries.length} injuries in range</span></div>
-          <div class="two">
-            <table><tbody>
-              ${Object.keys(TREATMENT_LEVEL_LABELS).map((k) => `<tr><td>${TREATMENT_LEVEL_LABELS[k]}</td><td class="mono" style="text-align:right">${byTreatment[k] || 0}</td></tr>`).join('')}
-            </tbody></table>
-            <table><tbody>
-              <tr><td>Days away from work</td><td class="mono" style="text-align:right">${daysAwayTotal}</td></tr>
-              <tr><td>Restricted-duty days</td><td class="mono" style="text-align:right">${restrictedTotal}</td></tr>
-              <tr><td>Fatalities</td><td class="mono" style="text-align:right">${fatalities}</td></tr>
-            </tbody></table>
+      const thCat = CATS.map(c =>
+        `<th style="text-align:center;padding:.35rem .35rem;font-size:.6rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap">${c.label}</th>`
+      ).join('');
+
+      return `<div class="report-card" style="padding:1.25rem">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem">
+          <div>
+            <div style="font-size:.9rem;font-weight:700;color:var(--text)">${escHtml(mgrName)}</div>
+            <div style="font-size:.72rem;color:var(--muted)">${escHtml(mgrRole)}${mgrRole && mgrDept ? ' · ' : ''}${escHtml(mgrDept)}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:.4rem">${avgBadge}
+            <span style="font-size:.72rem;color:var(--muted)">(${entries.length} response${entries.length!==1?'s':''})</span>
           </div>
         </div>
-      `;
 
-      const allActions = incs.flatMap((i) => (i.corrective_actions || []).map((a) => ({ ...a })));
-      const overdueActions = allActions.filter((a) => !a.done && a.due && a.due < range.end);
-      actionsHtml = `
-        <div class="card" style="margin-bottom:16px">
-          <div class="card-h"><h3>Corrective action follow-through</h3><span>${allActions.length} assigned · ${allActions.filter((a) => a.done).length} done · ${overdueActions.length} overdue</span></div>
-          <table><thead><tr><th>Action</th><th>Owner</th><th>Due</th><th style="text-align:right">Days overdue</th></tr></thead><tbody>
-            ${overdueActions.map((a) => `
-              <tr>
-                <td>${escapeHtml(a.action || '')}</td>
-                <td class="dim">${escapeHtml(a.owner_id || '')}</td>
-                <td class="mono">${formatDate(a.due)}</td>
-                <td class="mono" style="text-align:right"><span class="pill bad">${Math.max(0, Math.round((new Date(range.end) - new Date(a.due)) / 86400000))}</span></td>
-              </tr>
-            `).join('') || '<tr><td colspan="4" class="dim">Nothing overdue in range.</td></tr>'}
-          </tbody></table>
+        <!-- Category avg bars -->
+        <div style="background:var(--surface2);border-radius:8px;padding:.85rem 1rem;margin-bottom:1rem">
+          <div style="font-size:.65rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.65rem">Category Averages</div>
+          ${catBars}
         </div>
-      `;
 
-      // Tailgate completion -- a month only counts if both week 1 and
-      // week 3 were logged against this manager, same rule as the
-      // full-year view on Safety meetings. Scored for the calendar
-      // year the report's end date falls in.
-      const tgYear = range.end ? range.end.slice(0, 4) : String(new Date().getFullYear());
-      const weekOfMonthLocal = (dateStr) => {
-        const day = Number(dateStr.slice(8, 10));
-        if (day >= 1 && day <= 7) return 1;
-        if (day >= 15 && day <= 21) return 3;
-        return null;
-      };
-      let monthsComplete = 0;
-      for (let m = 1; m <= 12; m++) {
-        const monthStr = `${tgYear}-${String(m).padStart(2, '0')}`;
-        let w1 = false, w3 = false;
-        data.safety_meetings.filter((mt) => mt.manager === selectedMgr && mt.date && mt.date.startsWith(monthStr)).forEach((mt) => {
-          const wk = weekOfMonthLocal(mt.date);
-          if (wk === 1) w1 = true;
-          if (wk === 3) w3 = true;
-        });
-        if (w1 && w3) monthsComplete++;
-      }
-      const tailgatePts = Math.round((15 * monthsComplete / 12) * 10) / 10;
-      const totalActions = allActions.length;
-      const notOverdueCount = totalActions - overdueActions.length;
-      const fixesPts = totalActions ? Math.round((10 * notOverdueCount / totalActions) * 10) / 10 : null;
-      const prevMeasures = [
-        { label: 'Tailgate completion', points: 15, value: `${monthsComplete}/12 months complete — ${tailgatePts} pts`, ok: monthsComplete === 12 },
-        { label: 'Hazard & near-miss reporting', points: 10, pending: true },
-        { label: 'Fixes closed within 14 days', points: 10, value: totalActions ? `${notOverdueCount}/${totalActions} — ${fixesPts} pts` : null, ok: totalActions ? notOverdueCount === totalActions : null, pending: !totalActions },
-        { label: 'Incident follow-up (review/retrain package)', points: 10, pending: true },
-        { label: 'Random field audits (HR/Safety)', points: 15, pending: true },
-      ];
-      const subtotal = tailgatePts + (fixesPts || 0);
-      const subtotalPossible = 15 + (totalActions ? 10 : 0);
-      const reservedPending = prevMeasures.filter((m) => m.pending).reduce((s, m) => s + m.points, 0);
-      scorecardHtml = `
-        <div class="card" style="margin-bottom:16px">
-          <div class="card-h"><h3>Prevention scorecard — ${tgYear}</h3><span>60 of the plan's 100 points — the part that counts in 2027</span></div>
-          <table><thead><tr><th>Measure</th><th style="text-align:right">Points</th><th>${escapeHtml(selectedMgr)}</th><th>Status</th></tr></thead><tbody>
-            ${prevMeasures.map((m) => `
-              <tr>
-                <td>${m.label}</td>
-                <td class="mono" style="text-align:right">${m.points}</td>
-                <td class="mono">${m.value || '—'}</td>
-                <td>${m.pending ? '<span class="pill mid">Pending</span>' : m.ok ? '<span class="pill ok">Full points</span>' : '<span class="pill bad">Short</span>'}</td>
-              </tr>
-            `).join('')}
-          </tbody></table>
-          <div class="legend">
-            <span>Computed so far: ${subtotal} of ${subtotalPossible} trackable points. ${reservedPending} points (hazard/near-miss reporting, incident follow-up, random field audits) aren't scoreable yet — not a final 2027 score.</span>
-          </div>
-        </div>
-      `;
-
-      const vehicleCount = incs.filter((i) => i.incident_type === 'Vehicle accident').length;
-      const propertyCount = incs.filter((i) => i.incident_type === 'Company property damage' || i.incident_type === 'Client property damage').length;
-      const severityIndex = injuries.reduce((s, i) => s + (i.treatment_level === 'er' || i.treatment_level === 'hospitalization' ? 5 : i.treatment_level === 'clinic' ? 3 : 1), 0);
-      resultsHtml = `
-        <div class="card" style="margin-bottom:16px">
-          <div class="card-h"><h3>Results (informational only)</h3><span>40 points — doesn't count toward the evaluation until 2028</span></div>
-          <table><tbody>
-            <tr><td>Injury rate vs. baseline</td><td class="mono" style="text-align:right">10</td><td class="dim" style="text-align:right">No hours-worked data</td></tr>
-            <tr><td>Severity (first aid 1 / medical 3 / lost-time 5)</td><td class="mono" style="text-align:right">15</td><td class="mono" style="text-align:right">Index: ${severityIndex}</td></tr>
-            <tr><td>Vehicle accidents</td><td class="mono" style="text-align:right">5</td><td class="mono" style="text-align:right">${vehicleCount} in range</td></tr>
-            <tr><td>Company property damage</td><td class="mono" style="text-align:right">10</td><td class="mono" style="text-align:right">${propertyCount} in range</td></tr>
-          </tbody></table>
-        </div>
-      `;
-    }
-
-    body.innerHTML = statLine(range, `denominator: ${incs.length} incidents in range${selectedMgr ? ` · filtered to ${escapeHtml(selectedMgr)}` : ''}`) + `
-      <div class="big">
-        <div><div class="v n">${incs.length}</div><div class="k">Total incidents</div></div>
-        <div><div class="v hot">$${cost.toLocaleString()}</div><div class="k">Total cost</div></div>
-        <div><div class="v n">${incs.filter((i) => i.recordable).length}</div><div class="k">Recordable</div></div>
-      </div>
-      ${detailHtml}
-      ${severityHtml}
-      ${actionsHtml}
-      ${scorecardHtml}
-      ${resultsHtml}
-      <div class="card" style="margin-bottom:16px">
-        <div class="card-h"><h3>By type</h3><span></span></div>
-        <table><tbody>${Object.entries(byType).map(([t, c]) => `<tr><td>${t}</td><td class="mono" style="text-align:right">${c}</td></tr>`).join('') || '<tr><td class="dim">None in range.</td></tr>'}</tbody></table>
-      </div>
-      ${rankingsHtml}
-      ${worstHtml}
-      ${compareHtml}
-    `;
-    lastCsv = detailCsv || [['Type', 'Count'], ...Object.entries(byType)];
-  }
-
-  else if (key === 'compliance') {
-    await ensureLoaded(['employees', 'policy_documents']);
-    const active = data.employees.filter((e) => e.status !== 'terminated');
-    const docs = data.policy_documents.filter((d) => d.active !== false);
-    let missingTotal = 0;
-    const perDoc = {};
-    for (const doc of docs) {
-      let missing = 0;
-      for (const emp of active) {
-        const ackSnap = await getDocs(collection(db, 'employees', emp.id, 'acknowledgments'));
-        const ack = ackSnap.docs.find((d) => d.id === doc.id);
-        const status = ack?.data()?.status;
-        if (status !== 'on_file' && status !== 'na') missing++;
-      }
-      perDoc[doc.title] = missing;
-      missingTotal += missing;
-    }
-    body.innerHTML = `<p class="dim mono" style="font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:16px">
-        Current snapshot — not date-ranged · denominator: ${active.length} active employees × ${docs.length} documents
-      </p>
-      <div class="big">
-        <div><div class="v hot">${missingTotal}</div><div class="k">Missing acknowledgments</div></div>
-        <div><div class="v n">${active.length}</div><div class="k">Active employees</div></div>
-        <div><div class="v n">${docs.length}</div><div class="k">Active documents</div></div>
-      </div>
-      <div class="card">
-        <div class="card-h"><h3>Missing by document</h3><span></span></div>
-        <table><tbody>${Object.entries(perDoc).map(([t, c]) => `<tr><td>${t}</td><td class="mono" style="text-align:right">${c}</td></tr>`).join('') || '<tr><td class="dim">No documents.</td></tr>'}</tbody></table>
-      </div>
-    `;
-    lastCsv = [['Document', 'Missing'], ...Object.entries(perDoc)];
-  }
-
-  else if (key === 'reviews') {
-    await ensureLoaded(['employees']);
-    const onboarding = data.employees.filter((e) => e.status === 'onboarding');
-    body.innerHTML = statLine(range, `denominator: ${onboarding.length} currently onboarding (snapshot, not date-ranged)`) + `
-      <div class="big">
-        <div><div class="v n">${onboarding.length}</div><div class="k">Currently onboarding</div></div>
-      </div>
-      <p class="dim">Full review-by-review detail lives on the New hires &amp; reviews tab.</p>
-    `;
-    lastCsv = [['Onboarding count'], [onboarding.length]];
-  }
-
-  else if (key === 'applicants') {
-    await ensureLoaded(['applicants']);
-    const apps = data.applicants.filter((a) => inRange(a.applied_date, range));
-
-    // Same definitions the Applicants tab itself uses (outcome is the
-    // real signal now — hired/orientation_completed used to stand in
-    // for it before the outcome field existed). "rejected" is a legacy
-    // value from before rejections said who rejected them (HR or VP) --
-    // old records may still carry it, so it's folded into Rejected here.
-    const REJECTED_OUTCOMES = ['rejected', 'hr_rejected', 'vp_rejected'];
-    const CLOSED_OUT = [...REJECTED_OUTCOMES, 'not_selected', 'resume_on_file', 'not_interested', 'no_experience', 'needs_review'];
-    const hired = apps.filter((a) => a.outcome === 'hired').length;
-    const rejected = apps.filter((a) => REJECTED_OUTCOMES.includes(a.outcome) || a.interview_status === 'not_passed').length;
-    const noExperience = apps.filter((a) => a.outcome === 'no_experience').length;
-    const needsReview = apps.filter((a) => a.outcome === 'needs_review').length;
-    const notSelected = apps.filter((a) => a.outcome === 'not_selected').length;
-    const resumeOnFile = apps.filter((a) => a.outcome === 'resume_on_file').length;
-    const notInterested = apps.filter((a) => a.outcome === 'not_interested').length;
-    const stillActive = apps.filter((a) => a.interview_status !== 'not_passed' && a.outcome !== 'hired' && !CLOSED_OUT.includes(a.outcome)).length;
-
-    const SOURCE_LABELS = { walk_in: 'Walk-in', referral: 'Referral', past_employee: 'Past employee', indeed: 'Indeed' };
-    const bySource = {};
-    apps.forEach((a) => {
-      const label = SOURCE_LABELS[a.source] || a.source || 'Unspecified';
-      bySource[label] = (bySource[label] || 0) + 1;
-    });
-    const byRole = {};
-    apps.forEach((a) => {
-      const label = a.position_applied || 'Not specified';
-      byRole[label] = (byRole[label] || 0) + 1;
-    });
-
-    const funnelPairs = [
-      ['Applied', apps.length],
-      ['Pre-screen passed', apps.filter((a) => a.prescreen_passed).length],
-      ['Interview passed', apps.filter((a) => a.interview_status === 'passed').length],
-      ['Offer extended', apps.filter((a) => a.offer_status === 'extended').length],
-      ['Physical / drug exam passed', apps.filter((a) => a.physical_passed).length],
-      ['Orientation completed', apps.filter((a) => a.orientation_completed).length],
-      ['Hired', hired],
-    ];
-    const outcomePairs = [
-      ['Still active', stillActive],
-      ['Hired', hired],
-      ['Rejected (HR or VP)', rejected],
-      ['No experience', noExperience],
-      ['Needs additional review', needsReview],
-      ['Not selected to move forward', notSelected],
-      ['Resume on file', resumeOnFile],
-      [`Hiring manager wasn't interested`, notInterested],
-    ];
-
-    body.innerHTML = statLine(range, `denominator: ${apps.length} applicants added in range`) + `
-      <div class="big">
-        <div><div class="v n">${apps.length}</div><div class="k">Applicants</div></div>
-        <div><div class="v n">${stillActive}</div><div class="k">Still active</div></div>
-        <div><div class="v n">${hired}</div><div class="k">Hired</div></div>
-        <div><div class="v hot">${rejected}</div><div class="k">Rejected</div></div>
-      </div>
-      <div class="two">
-        <div class="card">
-          <div class="card-h"><h3>Pipeline funnel</h3><span></span></div>
-          ${rankHtmlOrdered(funnelPairs, 'No applicants in range.')}
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>Outcome</h3><span></span></div>
-          ${rankHtmlOrdered(outcomePairs, 'No applicants in range.')}
-        </div>
-      </div>
-      <div class="two">
-        <div class="card">
-          <div class="card-h"><h3>By how they applied</h3><span></span></div>
-          ${rankHtml(topN(bySource, 6), 'No applicants in range.')}
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>By role applied for</h3><span></span></div>
-          ${rankHtml(topN(byRole, 8), 'No applicants in range.')}
-        </div>
-      </div>
-      <p class="dim" style="margin-top:10px;font-size:12px">Range is by date applied — an applicant with no known applied date (N/A) falls outside any dated range. Full tracker with names lives on the ATS tab.</p>
-    `;
-    lastCsv = [
-      ['Metric', 'Count'],
-      ['Applicants', apps.length], ['Still active', stillActive], ['Hired', hired], ['Rejected', rejected],
-      ['Not selected to move forward', notSelected], ['Resume on file', resumeOnFile], [`Manager wasn't interested`, notInterested],
-      ...funnelPairs, ...Object.entries(bySource), ...Object.entries(byRole),
-    ];
-  }
-
-  else if (key === 'timetofill') {
-    await ensureLoaded(['open_jobs', 'applicants']);
-    const todayStr = new Date().toISOString().slice(0, 10);
-    // Days from opened_date to either "now" (still-open reqs) or
-    // filled_date (filled ones), averaged across whatever job list is passed in.
-    const avgDaysTo = (jobs, endKeyOrToday) => jobs.length
-      ? Math.round(jobs.reduce((sum, j) => {
-          const end = endKeyOrToday === 'today' ? todayStr : j[endKeyOrToday];
-          return sum + daysBetween(new Date(end + 'T00:00:00'), new Date(j.opened_date + 'T00:00:00'));
-        }, 0) / jobs.length)
-      : 0;
-
-    // Currently-open reqs are a snapshot (as of today), not date-ranged --
-    // there's nothing to range them by until they're filled. Filled reqs
-    // are ranged by when they were filled, so a quarter's numbers reflect
-    // hiring that actually closed out in that quarter.
-    const currentlyOpen = data.open_jobs.filter((j) => j.status === 'open');
-    const filledInRange = data.open_jobs.filter((j) => j.status === 'filled' && inRange(j.filled_date, range));
-
-    const byRole = {};
-    filledInRange.forEach((j) => { (byRole[j.title || 'Unspecified'] = byRole[j.title || 'Unspecified'] || []).push(j); });
-    const byRolePairs = Object.entries(byRole).map(([role, jobs]) => [role, avgDaysTo(jobs, 'filled_date')]);
-
-    const byDivision = {};
-    filledInRange.forEach((j) => { const d = j.division || 'Unspecified'; (byDivision[d] = byDivision[d] || []).push(j); });
-    const byDivisionPairs = Object.entries(byDivision).map(([division, jobs]) => [division, avgDaysTo(jobs, 'filled_date')]);
-
-    body.innerHTML = statLine(range, `denominator: ${filledInRange.length} openings filled in range · ${currentlyOpen.length} open as of today`) + `
-      <div class="big">
-        <div><div class="v n">${currentlyOpen.length}</div><div class="k">Currently open</div></div>
-        <div><div class="v n">${avgDaysTo(currentlyOpen, 'today')}</div><div class="k">Avg days open (so far)</div></div>
-        <div><div class="v n">${filledInRange.length}</div><div class="k">Filled in range</div></div>
-        <div><div class="v n">${avgDaysTo(filledInRange, 'filled_date')}</div><div class="k">Avg days to fill</div></div>
-      </div>
-      <div class="two">
-        <div class="card">
-          <div class="card-h"><h3>Avg days to fill by role</h3><span></span></div>
-          ${rankHtml(byRolePairs.sort((a, b) => b[1] - a[1]), 'Nothing filled in range.')}
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>Avg days to fill by division</h3><span></span></div>
-          ${rankHtml(byDivisionPairs.sort((a, b) => b[1] - a[1]), 'Nothing filled in range.')}
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-h"><h3>Manage openings</h3><span>${data.open_jobs.length} total</span></div>
+        <!-- Per-employee detail -->
         <div style="overflow-x:auto">
-        <table>
-          <thead><tr><th>Role</th><th>Division</th><th>Location</th><th>Opened</th><th>Days</th><th>Status</th><th>Candidates</th><th></th></tr></thead>
-          <tbody id="jobs-manage-rows"></tbody>
-        </table>
+          <table style="width:100%;border-collapse:collapse;font-size:.78rem">
+            <thead>
+              <tr style="border-bottom:2px solid var(--border2)">
+                <th style="text-align:left;padding:.35rem .5rem;font-size:.6rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Employee</th>
+                ${thCat}
+                <th style="text-align:left;padding:.35rem .5rem;font-size:.6rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">What They Do Well</th>
+                <th style="text-align:left;padding:.35rem .5rem;font-size:.6rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">What Could Improve</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
         </div>
-        <datalist id="jobs-applicant-opts">${data.applicants.slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''))
-          .map((a) => `<option value="${escapeHtml(`${a.name} (${a.id})`)}">`).join('')}</datalist>
-      </div>
-      <p class="dim" style="margin-top:10px;font-size:12px">New openings are entered from the ATS tab; managed and marked filled here. "Filled in range" uses the date marked filled, not the date opened. Tagging a fill to an applicant is optional — leave it blank for a hire that didn't come through the tracker.</p>
-    `;
-    renderJobsManageTable();
-    lastCsv = [
-      ['Metric', 'Count'],
-      ['Currently open', currentlyOpen.length], ['Filled in range', filledInRange.length], ['Avg days to fill', avgDaysTo(filledInRange, 'filled_date')],
-      ['By role (avg days to fill)', ''], ...byRolePairs,
-      ['By division (avg days to fill)', ''], ...byDivisionPairs,
-      ['Open job', 'Division', 'Location', 'Opened', 'Days open', 'Status', 'Filled by'],
-      ...data.open_jobs.map((j) => [j.title || 'Unspecified', j.division || '', j.location || '', j.opened_date || '', daysBetween(new Date((j.filled_date || todayStr) + 'T00:00:00'), new Date(j.opened_date + 'T00:00:00')), j.status, j.filled_applicant_name || '']),
-    ];
+        ${coaching}
+      </div>`;
+    }).join('');
   }
 
-  else if (key === 'recurring') {
-    await ensureLoaded(['employees', 'disciplinary_actions', 'attendance', 'incidents']);
-    const counts = {};
-    data.disciplinary_actions.forEach((a) => { counts[a.emp_id] = (counts[a.emp_id] || 0) + 1; });
-    data.attendance.forEach((a) => { counts[a.emp_id] = (counts[a.emp_id] || 0) + 1; });
-    data.incidents.forEach((i) => { if (i.emp_id) counts[i.emp_id] = (counts[i.emp_id] || 0) + 1; });
-    const rows = Object.entries(counts)
-      .filter(([, c]) => c >= 2)
-      .sort((a, b) => b[1] - a[1])
-      .map(([id, c]) => {
-        const emp = data.employees.find((e) => e.id === id);
-        return [emp ? `${emp.first_name} ${emp.last_name}` : id, c];
+  // ── Game Plan ─────────────────────────────────────────────────────────────
+  function renderGamePlan(completed, scored, employees, goals) {
+    const grid = document.getElementById('gameplan-grid');
+
+    // Build org-wide competency averages (mgr ratings only)
+    const compSums = {}, compCnts = {};
+    COMPETENCIES.forEach(c => { compSums[c.key]=0; compCnts[c.key]=0; });
+    completed.forEach(r => {
+      const mr = r.managerEval?.ratings || {};
+      COMPETENCIES.forEach(c => {
+        const v = Number(mr[c.key]);
+        if (v >= 1 && v <= 5) { compSums[c.key] += v; compCnts[c.key]++; }
       });
-    body.innerHTML = `<p class="dim mono" style="font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:16px">
-        All time · denominator: ${data.employees.length} employees · combines discipline + attendance + incidents
-      </p>
-      <div class="card">
-        <div class="card-h"><h3>Employees appearing 2+ times across modules</h3><span></span></div>
-        <table><tbody>${rows.map(([n, c]) => `<tr><td>${n}</td><td class="mono" style="text-align:right">${c}</td></tr>`).join('') || '<tr><td class="dim">Nobody meets that threshold.</td></tr>'}</tbody></table>
-      </div>
-    `;
-    lastCsv = [['Employee', 'Total across modules'], ...rows];
+    });
+    const compAvgs = COMPETENCIES.map(c => ({
+      ...c, avg: compCnts[c.key] ? compSums[c.key]/compCnts[c.key] : null
+    })).filter(c => c.avg !== null).sort((a,b) => a.avg - b.avg);
+
+    // Overall score average
+    const avgSc = scored.length ? scored.reduce((a,x)=>a+x.score,0)/scored.length : null;
+
+    const plans = [];
+
+    // Priority 1: Lowest competency
+    if (compAvgs.length) {
+      const worst = compAvgs[0];
+      const cls   = worst.avg < 2.5 ? 'lo' : worst.avg < 3.5 ? 'mid' : 'hi';
+      plans.push({ cls, title: `Develop ${worst.label}`, body: `Org average for ${worst.label} is ${worst.avg.toFixed(2)}/5 — the lowest across all competencies. Schedule targeted training or shadowing sessions to address this gap before the next review cycle.` });
+    }
+
+    // Priority 2: Strength to leverage
+    if (compAvgs.length > 1) {
+      const best = compAvgs[compAvgs.length - 1];
+      plans.push({ cls: 'hi', title: `Leverage ${best.label}`, body: `Your organization scores ${best.avg.toFixed(2)}/5 on ${best.label} — the highest competency. Use high performers in this area as internal coaches or leads to lift the rest of the team.` });
+    }
+
+    // Priority 3: Overall performance band
+    if (avgSc !== null) {
+      if (avgSc < 3) {
+        plans.push({ cls: 'lo', title: 'Performance Improvement Plan', body: `Organization average score is ${avgSc.toFixed(2)}/5 — below expectations. Consider structured PIPs for employees below 2.5, and a mid-cycle check-in cadence for managers.` });
+      } else if (avgSc >= 4) {
+        plans.push({ cls: 'hi', title: 'Recognize & Retain Top Talent', body: `Average score of ${avgSc.toFixed(2)}/5 reflects strong overall performance. Ensure compensation and career-growth conversations happen before year-end to reduce attrition risk.` });
+      } else {
+        plans.push({ cls: 'mid', title: 'Raise the Floor', body: `Average score is ${avgSc.toFixed(2)}/5 — solid but room to grow. Focus on moving "Meets Expectations" employees to "Exceeds" through mentorship pairings and clear goal-setting for next cycle.` });
+      }
+    }
+
+    // Priority 4: Goals
+    const overdue = goals.filter(g => g.status === 'On Hold' || g.status === 'Not Started');
+    if (overdue.length) {
+      plans.push({ cls: 'lo', title: `${overdue.length} Goal${overdue.length>1?'s':''} Need Attention`, body: `${overdue.length} goal${overdue.length>1?'s are':' is'} overdue or on hold. Review with managers and either recommit with a new deadline or close goals that are no longer relevant. Carry forward only what remains actionable.` });
+    }
+
+    // Priority 5: Completion rate
+    if (completed.length < 1 && scored.length === 0) {
+      plans.push({ cls: 'mid', title: 'Complete the Review Cycle', body: `Reviews are still in progress. Finalize all assessments to get full analytics. Set a deadline with managers and follow up on any stalled reviews via the dashboard.` });
+    }
+
+    // Priority 6: Self-awareness coaching
+    const withBoth = completed.filter(r => r.selfEval?.ratings && r.managerEval?.ratings);
+    if (withBoth.length) {
+      const gaps = withBoth.map(r => {
+        const s = avgRatings(r.selfEval.ratings), m = avgRatings(r.managerEval.ratings);
+        return (s !== null && m !== null) ? Math.abs(s - m) : null;
+      }).filter(g => g !== null);
+      const avgGap = gaps.length ? gaps.reduce((a,b)=>a+b,0)/gaps.length : null;
+      if (avgGap !== null && avgGap > 0.5) {
+        plans.push({ cls: 'mid', title: 'Close the Self-Awareness Gap', body: `Average gap between self-ratings and manager ratings is ${avgGap.toFixed(2)} points. Include self-awareness exercises in the in-person review meeting — comparing scores together builds trust and alignment.` });
+      }
+    }
+
+    if (!plans.length) {
+      plans.push({ cls: 'hi', title: 'Complete Your Reviews to Unlock the Game Plan', body: 'Once reviews are finalized, a personalized set of recommended priorities will auto-generate here based on your team\'s actual scores and competency data.' });
+    }
+
+    grid.innerHTML = plans.map((p, i) => `
+      <div class="plan-item">
+        <div class="plan-num ${p.cls}">${i+1}</div>
+        <div>
+          <div class="plan-title">${escHtml(p.title)}</div>
+          <div class="plan-body">${escHtml(p.body)}</div>
+        </div>
+      </div>`).join('');
   }
 
-  else if (key === 'output') {
-    await ensureLoaded(['activity', 'users']);
-    const entries = data.activity.filter((a) => inRange(tsToDateStr(a.entered_at), range));
-    const byPerson = {};
-    entries.forEach((a) => { byPerson[a.entered_by] = (byPerson[a.entered_by] || 0) + 1; });
-    const rows = Object.entries(byPerson).map(([uid, c]) => {
-      const u = data.users.find((x) => x.id === uid);
-      return [u ? u.name : uid, c];
-    });
-    body.innerHTML = statLine(range, `denominator: ${entries.length} completed items in range`) + `
-      <div class="card">
-        <div class="card-h"><h3>Completed work by person</h3><span></span></div>
-        <table><tbody>${rows.map(([n, c]) => `<tr><td>${n}</td><td class="mono" style="text-align:right">${c}</td></tr>`).join('') || '<tr><td class="dim">Nothing logged in range.</td></tr>'}</tbody></table>
-      </div>
-    `;
-    lastCsv = [['Person', 'Completed items'], ...rows];
+  // ── Goal section ──────────────────────────────────────────────────────────
+  function renderGoalSection(goals) {
+    const statusColors = { 'Not Started': '#dee8d8', 'In Progress': '#8B6914', 'Completed': '#2E7D32', 'On Hold': '#E65100' };
+    const statusCounts = { 'Not Started': 0, 'In Progress': 0, 'Completed': 0, 'On Hold': 0 };
+    goals.forEach(g => { if (statusCounts[g.status] !== undefined) statusCounts[g.status]++; else statusCounts['Not Started']++; });
+    const total = goals.length;
+
+    const donutEl = document.getElementById('goal-donut-row');
+    if (!total) { donutEl.innerHTML = '<div class="empty-block" style="flex:1">No goals yet</div>'; }
+    else {
+      const completedPct = Math.round((statusCounts['Completed'] / total) * 100);
+      const r = 45, circ = 2 * Math.PI * r;
+      let offset = 0;
+      const segments = Object.entries(statusColors).map(([s, color]) => {
+        const pct  = statusCounts[s] / total;
+        const dash = pct * circ;
+        const seg  = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${color}" stroke-width="12" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${-offset}" />`;
+        offset += dash;
+        return seg;
+      }).join('');
+      donutEl.innerHTML = `
+        <div class="donut-wrap">
+          <svg class="donut-svg" width="120" height="120" viewBox="0 0 120 120">${segments}</svg>
+          <div class="donut-center"><div class="donut-pct">${completedPct}%</div><div class="donut-lbl">Complete</div></div>
+        </div>
+        <div class="goal-legend">
+          ${Object.entries(statusCounts).map(([s,c]) => `
+            <div class="gl-row">
+              <div class="gl-dot-label"><div class="gl-dot" style="background:${statusColors[s]}"></div><span style="font-size:0.8125rem;color:var(--gray-600)">${s}</span></div>
+              <span class="gl-count">${c}</span>
+            </div>`).join('')}
+          <div class="gl-row" style="border-top:1px solid var(--border);padding-top:0.5rem">
+            <div class="gl-dot-label"><span style="font-size:0.8125rem;font-weight:700;color:var(--gray-900)">Total</span></div>
+            <span class="gl-count">${total}</span>
+          </div>
+        </div>`;
+    }
+
+    const catEl = document.getElementById('goal-cat-chart');
+    const cats = {};
+    goals.forEach(g => { const k = g.category || 'Other'; cats[k] = (cats[k]||0) + 1; });
+    const catSorted = Object.entries(cats).sort((a,b) => b[1]-a[1]);
+    const maxCat = catSorted[0]?.[1] || 1;
+    if (!catSorted.length) { catEl.innerHTML = '<div class="empty-block">No goals data</div>'; return; }
+    catEl.innerHTML = catSorted.map(([cat, count]) => `
+      <div class="bar-row">
+        <div class="bar-row-label" title="${escHtml(cat)}">${escHtml(cat)}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${count/maxCat*100}%"></div></div>
+        <div class="bar-pct">${count}</div>
+      </div>`).join('');
   }
-}
+
+  // ── Auth / Nav ────────────────────────────────────────────────────────────
+  async function logout() { await signOut(auth); window.location.href = 'index.html'; }
+  document.getElementById('logout-btn').addEventListener('click', logout);
+  document.getElementById('logout-btn-mobile').addEventListener('click', logout);
+  const hamburger  = document.getElementById('hamburger');
+  const mobileMenu = document.getElementById('mobile-menu');
+  hamburger.addEventListener('click', () => mobileMenu.classList.toggle('open'));
+  document.addEventListener('click', e => {
+    if (!hamburger.contains(e.target) && !mobileMenu.contains(e.target)) mobileMenu.classList.remove('open');
+  });
+
+  function toast(msg, type = 'success') {
+    const wrap = document.getElementById('toast-wrap');
+    const t = document.createElement('div');
+    t.className = `toast ${type}`; t.textContent = msg;
+    wrap.appendChild(t);
+    setTimeout(() => t.remove(), 4000);
+  }
 </script>
 </body>
 </html>
