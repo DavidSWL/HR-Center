@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Safety Program 2027 — Interactive Mock</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--green:#0E4C2D;--green-dark:#0A3B22;--green-mid:#16a34a;--green-bg:#f0fdf4;--green-border:#bbf7d0;
+    --bg:#f0f4f8;--surface:#fff;--surface2:#f8fafc;--border:#e2e8f0;--border2:#f1f5f9;
+    --text:#0f172a;--sub:#475569;--muted:#94a3b8;--purple:#5B21B6;
+    --yellow:#d97706;--yellow-bg:#fef3c7;--red:#dc2626;--red-bg:#fee2e2;--blue:#1d4ed8;--blue-bg:#dbeafe;}
+  body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);padding-bottom:5rem}
+  .topnav{height:56px;background:var(--green);display:flex;align-items:center;gap:1rem;padding:0 1.25rem;color:#fff;position:sticky;top:0;z-index:20}
+  .brand{font-weight:800}.tag{font-size:.7rem;background:rgba(255,255,255,.15);padding:.2rem .6rem;border-radius:99px;font-weight:700}
+  /* live score chip in nav */
+  .navscore{margin-left:auto;display:flex;align-items:center;gap:.6rem;font-size:.8rem}
+  .navscore b{font-size:1.15rem;font-weight:900}
+  .wrap{max-width:1140px;margin:0 auto;padding:1.3rem 1.25rem}
+  h1{font-size:1.4rem;font-weight:900;letter-spacing:-.03em}
+  .sub{font-size:.8rem;color:var(--muted);margin-top:.15rem}
+  .row-head{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin-bottom:.9rem}
+  select{padding:.45rem .65rem;border:1px solid var(--border);border-radius:8px;font-size:.84rem;background:#fff;font-weight:600;font-family:inherit}
+  .tabs{display:flex;gap:.2rem;border-bottom:1px solid var(--border);margin:.9rem 0 1.1rem;flex-wrap:wrap}
+  .tab{padding:.55rem .95rem;font-size:.88rem;font-weight:700;color:var(--muted);background:none;border:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;font-family:inherit}
+  .tab.active{color:var(--green);border-bottom-color:var(--green)}
+  .view{display:none}.view.active{display:block}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:0 2px 8px rgba(14,76,45,.06)}
+  .banner{background:var(--green-bg);border:1px solid var(--green-border);border-radius:10px;padding:.65rem 1rem;font-size:.82rem;color:var(--green-dark);margin-bottom:1rem}
+  .flag{background:#fff7ed;border:1px dashed #fdba74;color:#9a3412;font-size:.73rem;padding:.45rem .75rem;border-radius:8px;margin-top:.9rem;line-height:1.5}
+  .btn{font-size:.78rem;font-weight:700;padding:.45rem .85rem;border-radius:7px;border:1px solid var(--border);background:#fff;cursor:pointer;font-family:inherit}
+  .btn.p{background:var(--green);color:#fff;border-color:var(--green)}
+  .btn.p:hover{background:var(--green-dark)}
+  .muted{font-size:.74rem;color:var(--muted)}
+  /* pipeline */
+  .pipe{display:flex;gap:.4rem;margin-bottom:1.1rem;flex-wrap:wrap}
+  .pstep{flex:1;min-width:120px;background:#fff;border:1px solid var(--border);border-radius:10px;padding:.55rem .7rem;cursor:pointer;transition:.12s}
+  .pstep:hover{border-color:var(--green-mid)}
+  .pstep .n{font-size:.6rem;font-weight:800;color:var(--muted);text-transform:uppercase}
+  .pstep .t{font-size:.8rem;font-weight:700;margin-top:.1rem}
+  .pstep .s{font-size:.66rem;margin-top:.25rem;font-weight:700}
+  .pstep.done{border-color:var(--green-mid);background:var(--green-bg)}.pstep.done .s{color:var(--green-dark)}
+  .pstep.active{border-color:var(--yellow);box-shadow:0 0 0 2px #fde68a}.pstep.active .s{color:var(--yellow)}
+  .pstep.wait .s{color:var(--muted)}
+  .stage{padding:1rem 1.2rem;border-top:1px solid var(--border2)}.stage:first-child{border-top:none}
+  .stage h3{font-size:.98rem;font-weight:800}
+  .hd{display:flex;align-items:center;gap:.6rem;margin-bottom:.7rem;flex-wrap:wrap}
+  .due{margin-left:auto;font-size:.72rem;font-weight:700}
+  .fields{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem}@media(max-width:700px){.fields{grid-template-columns:1fr 1fr}}
+  .f .fl{font-size:.63rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .f .fv{font-size:.85rem;font-weight:600;margin-top:.1rem}
+  .toggle-row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}
+  label.tog{display:flex;align-items:center;gap:.4rem;font-size:.8rem;background:var(--surface2);border:1px solid var(--border);padding:.35rem .6rem;border-radius:8px;cursor:pointer}
+  .file{display:flex;align-items:center;gap:.5rem;font-size:.8rem;background:var(--surface2);border:1px dashed var(--border);border-radius:8px;padding:.5rem .7rem;margin-top:.5rem}
+  .pill{display:inline-flex;gap:.3rem;align-items:center;font-size:.72rem;font-weight:700;padding:.18rem .55rem;border-radius:99px}
+  .pill.ref{background:var(--yellow-bg);color:#92400e}
+  .badge{font-size:.62rem;font-weight:800;padding:.13rem .5rem;border-radius:99px;text-transform:uppercase}
+  .b-done{background:var(--green-bg);color:var(--green-dark)}.b-active{background:var(--yellow-bg);color:#92400e}.b-wait{background:var(--border2);color:var(--muted)}
+  /* tailgate */
+  table{width:100%;border-collapse:collapse;font-size:.8rem;background:#fff;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:1rem}
+  th{background:var(--surface2);text-align:left;padding:.5rem .65rem;font-size:.62rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:800}
+  td{padding:.5rem .65rem;border-top:1px solid var(--border2);vertical-align:middle}
+  .chip{font-size:.63rem;font-weight:800;padding:.12rem .5rem;border-radius:99px;text-transform:uppercase}
+  .chip.ok{background:var(--green-bg);color:var(--green-dark)}.chip.bad{background:var(--red-bg);color:var(--red)}.chip.warn{background:var(--yellow-bg);color:#92400e}
+  input[type=checkbox]{width:15px;height:15px;accent-color:var(--green)}
+  input[type=number]{width:62px;padding:.3rem .4rem;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:.8rem}
+  /* scorecard */
+  .grid2{display:grid;grid-template-columns:290px 1fr;gap:1.2rem;align-items:start}@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+  .score-card{padding:1.25rem;text-align:center;position:sticky;top:70px}
+  .ring{width:150px;height:150px;margin:.2rem auto .55rem;position:relative}.ring svg{transform:rotate(-90deg)}
+  .ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring .num b{font-size:2.4rem;font-weight:900;line-height:1}.ring .num small{font-size:.66rem;color:var(--muted);font-weight:700;text-transform:uppercase}
+  .band{display:inline-block;padding:.3rem .8rem;border-radius:99px;font-weight:800;font-size:.8rem}
+  .band.hi{background:var(--green-bg);color:var(--green-dark)}.band.mid{background:var(--yellow-bg);color:#92400e}.band.lo{background:var(--red-bg);color:var(--red)}
+  .group-hd{padding:.65rem 1.05rem;font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#fff;display:flex;justify-content:space-between}
+  .group-hd.prev{background:linear-gradient(135deg,#0E4C2D,#1a6b40)}.group-hd.post{background:linear-gradient(135deg,#5B21B6,#8B5CF6)}
+  .li{display:grid;grid-template-columns:1fr auto auto;gap:.5rem;align-items:center;padding:.55rem 1.05rem;border-top:1px solid var(--border2)}
+  .li .lbl{font-size:.83rem;font-weight:600}.li .src{font-size:.71rem;color:var(--green-mid);font-weight:700;margin-top:.1rem}
+  .pts{font-weight:800;font-variant-numeric:tabular-nums;min-width:46px;text-align:right}.pts small{color:var(--muted)}
+</style>
+</head>
+<body>
+  <div class="topnav"><span class="brand">SouthWest Landscape</span><span class="tag">SAFETY · 2027</span>
+    <span class="navscore">Q1 score <b id="navScore">—</b><span id="navBand" class="band hi" style="font-size:.7rem">—</span></span></div>
+  <div class="wrap">
+    <div class="row-head">
+      <div><h1>Manager Safety Program</h1><div class="sub">Interactive mock — change anything below and the scorecard recomputes live</div></div>
+      <select id="mgr" onchange="calc()">
+        <option value="branch">Yocelin Reynoso Prado — Branch Mgr (LA)</option>
+        <option value="dollar">Ricardo Gonzalez — Enhancement Mgr</option>
+        <option value="dollar2">Luis Espino — Tree Care Ops Mgr</option>
+      </select>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-v="incident" onclick="tab('incident')">Incident Workflow</button>
+      <button class="tab" data-v="register" onclick="tab('register')">All Incidents</button>
+      <button class="tab" data-v="tailgate" onclick="tab('tailgate')">Tailgates</button>
+      <button class="tab" data-v="logs" onclick="tab('logs')">Hazards &amp; Audits</button>
+      <button class="tab" data-v="score" onclick="tab('score')">Scorecard</button>
+      <button class="tab" data-v="flow" onclick="tab('flow')">Process Flow</button>
+    </div>
+
+    <!-- INCIDENT -->
+    <section class="view active" id="view-incident">
+      <div class="banner"><b>INC-2027-014 · Laceration · Crew 4 (LA)</b> — click a stage to mark it done; toggles below drive the score.</div>
+      <div class="pipe" id="pipe"></div>
+      <div class="card">
+        <div class="stage">
+          <div class="hd"><h3>1 · Report, with the employee</h3><span class="due" id="d1"></span></div>
+          <div class="fields">
+            <div class="f"><div class="fl">Incident type</div><div class="fv"><span class="pill" style="background:var(--red-bg);color:#991b1b">🩹 Injury</span></div></div>
+            <div class="f"><div class="fl">Employee</div><div class="fv">M. Alvarez (Crew 4)</div></div>
+            <div class="f"><div class="fl">Nature / body part</div><div class="fv">Laceration · left hand</div></div>
+            <div class="f"><div class="fl">OSHA 300</div><div class="fv">Recordable · restricted</div></div>
+            <div class="f"><div class="fl">Medical treatment</div><div class="fv"><span class="pill ref">⚠ Refused</span></div></div>
+            <div class="f"><div class="fl">Medical refusal form</div><div class="fv">📎 refusal_alvarez.pdf</div></div>
+            <div class="f"><div class="fl">Reported</div><div class="fv">6h after · Feb 3</div></div>
+            <div class="f"><div class="fl">Estimated cost</div><div class="fv">$1,850 <span class="muted">(medical/claim)</span></div></div>
+            <div class="f"><div class="fl">Property / 3rd party</div><div class="fv">None</div></div>
+          </div>
+          <div class="toggle-row">
+            <label class="tog"><input type="checkbox" id="lateReport" onchange="calc()"> Reported &gt;24h late (−5)</label>
+          </div>
+        </div>
+        <div class="stage">
+          <div class="hd"><h3>2 · Review — HR + Manager</h3><span class="due" id="d2"></span></div>
+          <div class="muted">What happened vs. right way · root cause · corrective actions (owners + dates) · preventability.</div>
+          <div class="toggle-row">
+            <label class="tog"><input type="checkbox" id="lateReview" onchange="calc()"> HR review &gt;72h (−5)</label>
+            <label class="tog"><input type="checkbox" id="pkgLate" onchange="calc()"> Package not done in 7 days (follow-up → 0)</label>
+          </div>
+          <div style="margin-top:.7rem"><button class="btn p" onclick="alert('Mock: exports a PDF of the review for you to email to the VP of Operations.')">⬇ Export review PDF</button></div>
+        </div>
+        <div class="stage">
+          <div class="hd"><h3>3 · VP of Operations approval (export + upload back)</h3><span class="badge b-active" id="vpBadge">Awaiting approved copy</span></div>
+          <div class="muted">You email the exported PDF to the VP of Operations; when they return it, upload the approved copy here.</div>
+          <div class="file" style="border-style:solid"><span>⬆</span><span style="flex:1" id="vpFileLbl">Upload the VP of Operations' approved copy…</span>
+            <button class="btn" onclick="setVP()">Simulate upload</button></div>
+        </div>
+        <div class="stage">
+          <div class="hd"><h3>4 · Retraining</h3><span class="due" id="d4"></span></div>
+          <div class="toggle-row">
+            <label class="tog"><input type="checkbox" id="retrainDone" checked onchange="calc()"> Retrained within 14 days</label>
+            <label class="tog"><input type="checkbox" id="fixesInput" onchange="calc()"> All corrective fixes closed in 7 days</label>
+          </div>
+          <div class="file"><span>📎</span> retraining_signoff_crew4.pdf <span class="muted">· uploaded</span></div>
+        </div>
+        <div class="stage">
+          <div class="hd"><h3>5 · 30-day follow-up</h3><span class="due" id="d5"></span></div>
+          <div class="toggle-row">
+            <label class="tog"><input type="checkbox" id="followDone" checked onchange="calc()"> 30-day follow-up completed</label>
+            <label class="tog"><input type="checkbox" id="noRepeat" checked onchange="calc()"> No repeat of the fixed cause</label>
+          </div>
+        </div>
+        <div class="stage" style="background:var(--surface2)">
+          <label class="tog" style="background:#fff;border-color:#fecaca"><input type="checkbox" id="hardstop" onchange="calc()"> <b>Hard stop</b> (fatality / willful citation / retaliation / hidden injury) → quarter safety = 0</label>
+          <label class="tog" style="margin-top:.5rem;background:#fff"><input type="checkbox" id="noIncident" onchange="calc()"> This quarter had <b>no incident</b> → auto full 40 "after an incident"</label>
+        </div>
+      </div>
+      <div class="flag">Report/review timing, uploads, retrain, follow-up and fixes all feed the "After an incident" lines automatically. Multiple incidents average across them.</div>
+    </section>
+
+    <!-- REGISTER -->
+    <section class="view" id="view-register">
+      <div class="banner">Every 2027 incident — injuries, vehicle/auto, company &amp; client property damage, near‑misses — with cost. Counts and dollars roll up here; they're tracked for risk, not scored.</div>
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:.6rem;margin-bottom:1rem" id="regCards"></div>
+      <table id="regTable">
+        <tr><th>ID</th><th>Date</th><th>Type</th><th>Branch / Crew</th><th>Description</th><th>Status</th><th style="text-align:right">Cost</th></tr>
+      </table>
+      <div class="flag">Filter by type/branch/quarter in the real build. "Overall incidents" and total cost here are what you'd pull into a year‑end or quarterly risk report — separate from the manager score.</div>
+    </section>
+
+    <!-- TAILGATE -->
+    <section class="view" id="view-tailgate">
+      <div class="banner">2 per crew per month. Credit needs: in the right <b>week window</b> (#1 Week 1, #2 Week 3), the <b>assigned topic</b> you pre-set, and <b>all signatures</b>. Toggle cells to see the score move.</div>
+      <div id="tgTables"></div>
+      <div class="flag">Tailgate line = 15 × (credited ÷ required), per our agreed proportional rule. Each row also stores the sign-in sheet photo.</div>
+    </section>
+
+    <!-- LOGS -->
+    <section class="view" id="view-logs">
+      <div class="banner">Hazard reporting, hazard-fix timeliness, and field audits — set the counts and watch the Prevention lines update.</div>
+      <div class="card" style="padding:1.1rem 1.2rem;margin-bottom:1rem">
+        <h3 style="font-size:.95rem;font-weight:800;margin-bottom:.6rem">Hazard &amp; near-miss log</h3>
+        <div class="fields">
+          <div class="f"><div class="fl">Crews in branch</div><div class="fv"><input type="number" id="crews" value="3" min="1" onchange="calc()"></div></div>
+          <div class="f"><div class="fl"># hazards/near-miss logged (qtr)</div><div class="fv"><input type="number" id="hazLogged" value="9" min="0" onchange="calc()"></div></div>
+          <div class="f"><div class="fl">Hazards fixed in 14 days / total</div><div class="fv"><input type="number" id="hazFixed" value="7" min="0" onchange="calc()"> / <input type="number" id="hazTotal" value="8" min="0" onchange="calc()"></div></div>
+        </div>
+        <div class="muted" style="margin-top:.5rem">Reporting earns full 10 at ≥1 per crew per month (expected = crews × 3 months).</div>
+      </div>
+      <div class="card" style="padding:1.1rem 1.2rem">
+        <h3 style="font-size:.95rem;font-weight:800;margin-bottom:.6rem">Field audits</h3>
+        <div class="fields">
+          <div class="f"><div class="fl">Audits completed this quarter</div><div class="fv"><input type="number" id="audits" value="1" min="0" onchange="calc()"> of 3</div></div>
+        </div>
+        <div class="muted" style="margin-top:.5rem">3 per quarter = full 15 (5 pts each), proportional below.</div>
+      </div>
+    </section>
+
+    <!-- SCORE -->
+    <section class="view" id="view-score">
+      <div class="grid2">
+        <div class="card score-card">
+          <div class="ring"><svg width="150" height="150"><circle cx="75" cy="75" r="65" fill="none" stroke="#e2e8f0" stroke-width="13"/><circle id="ringfg" cx="75" cy="75" r="65" fill="none" stroke="#16a34a" stroke-width="13" stroke-linecap="round" stroke-dasharray="408" stroke-dashoffset="0"/></svg><div class="num"><b id="scoreNum">—</b><small>of 100</small></div></div>
+          <span class="band hi" id="band">—</span>
+          <div id="payout" style="margin-top:1rem;text-align:left;font-size:.8rem;color:var(--sub)"></div>
+          <div class="muted" id="payoutNote" style="margin-top:.55rem;font-style:italic"></div>
+          <button class="btn p" style="width:100%;margin-top:.9rem" onclick="alert('Mock: prints the one-page quarterly scorecard report.')">⬇ Export scorecard report</button>
+        </div>
+        <div>
+          <div class="card" style="overflow:hidden;margin-bottom:1rem"><div class="group-hd prev"><span>Prevention</span><span id="prevTot"></span></div><div id="prevRows"></div></div>
+          <div class="card" style="overflow:hidden"><div class="group-hd post"><span>After an incident</span><span id="postTot"></span></div><div id="postRows"></div></div>
+          <div class="flag">Every line is computed from the Incident, Tailgate, Hazard and Audit tabs — nothing is typed here.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FLOW -->
+    <section class="view" id="view-flow">
+      <div class="banner">End-to-end flow. The incident is the spine; tailgates, hazards and audits run in parallel and all land on the quarterly scorecard. Deadlines in amber, uploads in blue.</div>
+      <style>
+        .fl-col{display:flex;flex-direction:column;align-items:center;gap:.5rem}
+        .fnode{background:#fff;border:1px solid var(--border);border-radius:10px;padding:.6rem .85rem;font-size:.82rem;font-weight:600;text-align:center;max-width:360px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+        .fnode .sub{font-size:.68rem;color:var(--muted);font-weight:600;margin-top:.1rem}
+        .fnode.start{background:var(--red-bg);border-color:#fecaca;color:#991b1b;font-weight:800}
+        .fnode.dl{border-color:#fde68a;background:var(--yellow-bg)}
+        .fnode.up{border-color:#bfdbfe;background:var(--blue-bg)}
+        .fnode.end{background:var(--green);color:#fff;border-color:var(--green);font-weight:800}
+        .fnode.store{background:var(--green-bg);border-color:var(--green-border);color:var(--green-dark)}
+        .farr{color:var(--muted);font-size:1.1rem;line-height:1}
+        .flanes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.6rem;margin:.3rem 0}
+        @media(max-width:760px){.flanes{grid-template-columns:1fr}}
+        .lane{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:.7rem}
+        .lane h5{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--green-dark);font-weight:800;margin-bottom:.4rem;text-align:center}
+        .lane .li2{font-size:.76rem;color:var(--sub);padding:.18rem 0;text-align:center}
+      </style>
+      <div class="card" style="padding:1.3rem">
+        <div class="fl-col">
+          <div class="fnode start">⚠ Incident occurs</div>
+          <div class="farr">↓</div>
+          <div class="fnode dl">1 · Report <u>with the employee</u><div class="sub">OSHA-300 fields · medical-refusal form · ≤ 24 hours</div></div>
+          <div class="farr">↓</div>
+          <div class="fnode dl">2 · HR + Manager review<div class="sub">what happened vs right way · root cause · corrective actions · ≤ 72 hours</div></div>
+          <div class="farr">↓</div>
+          <div class="fnode up">⬇ Export review PDF → <b>you email the VP of Operations</b></div>
+          <div class="farr">↓</div>
+          <div class="fnode">VP fills &amp; returns the copy</div>
+          <div class="farr">↓</div>
+          <div class="fnode up">⬆ Upload approved copy → review marked <b>Approved</b></div>
+          <div class="farr">↓</div>
+          <div class="fnode dl">3 · Corrective fixes closed<div class="sub">owners + dates · ≤ 7 days (package late → follow-up scores 0)</div></div>
+          <div class="farr">↓</div>
+          <div class="fnode up">4 · Retrain crew → <b>upload sign-off sheet</b><div class="sub">on work time · ≤ 14 days</div></div>
+          <div class="farr">↓</div>
+          <div class="fnode dl">5 · 30-day follow-up<div class="sub">confirm it's done right · no repeat of cause</div></div>
+          <div class="farr">↓</div>
+
+          <div class="flanes" style="width:100%">
+            <div class="lane"><h5>Tailgates</h5><div class="li2">#1 Week 1 · #2 Week 3</div><div class="li2">assigned topic</div><div class="li2">all signatures</div></div>
+            <div class="lane"><h5>Hazards</h5><div class="li2">reported</div><div class="li2">fixed ≤ 14 days</div></div>
+            <div class="lane"><h5>Field audits</h5><div class="li2">3 per quarter</div><div class="li2">pass / fail</div></div>
+          </div>
+          <div class="farr">↓ &nbsp; all feed &nbsp; ↓</div>
+          <div class="fnode end" style="max-width:420px">Quarterly Safety Scorecard · 0–100<div class="sub" style="color:rgba(255,255,255,.8)">Prevention 60 + After-incident 40 · auto-computed · hard stop = 0</div></div>
+          <div class="farr">↓</div>
+          <div class="fnode store">Store the score only  ·  Export scorecard PDF</div>
+          <div class="farr">↓</div>
+          <div class="fnode">Payroll (off-platform)<div class="sub">Branch Mgrs: score × 0.30 → Health Score · Ricardo &amp; Luis: up to $1,000/qtr</div></div>
+        </div>
+      </div>
+      <div class="flag">Red = incident trigger · amber = deadline step · blue = file export/upload · green = score &amp; storage. This is the full lifecycle for one incident plus the parallel logs.</div>
+    </section>
+  </div>
+
+<script>
+// ---- tailgate state ----
+const MONTHS=['January','February','March'];
+const TOPICS=[['Heat illness prevention','Ladder & aerial safety'],['PPE & hand protection','Chemical handling'],['Backing & spotters','Trenching awareness']];
+const CREWS=['Crew 4','Crew 7'];
+let tg={}; // tg[m][crew]=[{onTime,topic,sigs},{...}]
+MONTHS.forEach((m,mi)=>{tg[mi]={};CREWS.forEach(c=>{tg[mi][c]=[{onTime:true,topic:true,sigs:true},{onTime:true,topic:true,sigs:true}];});});
+// seed a couple of failures for realism
+tg[1]['Crew 4'][1]={onTime:false,topic:true,sigs:false};
+tg[1]['Crew 7'][0]={onTime:true,topic:false,sigs:true};
+
+function renderTG(){
+  let h='';
+  MONTHS.forEach((m,mi)=>{
+    CREWS.forEach(c=>{
+      h+=`<div style="font-size:.84rem;font-weight:800;margin:.2rem 0 .4rem">${m} 2027 · ${c}</div>`;
+      h+='<table><tr><th>TG</th><th>Window</th><th>Assigned topic</th><th>On&nbsp;time</th><th>Topic&nbsp;match</th><th>All&nbsp;sigs</th><th>Credit</th></tr>';
+      tg[mi][c].forEach((t,ti)=>{
+        const credit=t.onTime&&t.topic&&t.sigs;
+        const chip=credit?'<span class="chip ok">Full</span>':(!t.topic?'<span class="chip warn">Topic</span>':'<span class="chip bad">No credit</span>');
+        h+=`<tr><td><b>#${ti+1}</b></td><td>${ti===0?'Week 1':'Week 3'}</td><td>${TOPICS[mi][ti]}</td>
+          <td><input type="checkbox" ${t.onTime?'checked':''} onchange="setTG(${mi},'${c}',${ti},'onTime',this.checked)"></td>
+          <td><input type="checkbox" ${t.topic?'checked':''} onchange="setTG(${mi},'${c}',${ti},'topic',this.checked)"></td>
+          <td><input type="checkbox" ${t.sigs?'checked':''} onchange="setTG(${mi},'${c}',${ti},'sigs',this.checked)"></td>
+          <td>${chip}</td></tr>`;
+      });
+      h+='</table>';
+    });
+  });
+  document.getElementById('tgTables').innerHTML=h;
+}
+function setTG(mi,c,ti,k,v){tg[mi][c][ti][k]=v;renderTG();calc();}
+function tgStats(){let req=0,cred=0;MONTHS.forEach((m,mi)=>CREWS.forEach(c=>tg[mi][c].forEach(t=>{req++;if(t.onTime&&t.topic&&t.sigs)cred++;})));return{req,cred};}
+
+// ---- incident stage/pipeline ----
+let vpApproved=false;
+function setVP(){vpApproved=true;calc();}
+function cv(id){return document.getElementById(id).checked}
+
+function calc(){
+  const hs=cv('hardstop'), none=cv('noIncident');
+  // deadlines text
+  document.getElementById('d1').textContent='within 24h'; document.getElementById('d1').style.color=cv('lateReport')?'var(--red)':'var(--green-mid)';
+  document.getElementById('d2').textContent='HR ≤72h'; document.getElementById('d2').style.color=cv('lateReview')?'var(--red)':'var(--green-mid)';
+  document.getElementById('d4').textContent='≤14 days';
+  document.getElementById('d5').textContent='≤30 days';
+  document.getElementById('vpBadge').textContent=vpApproved?'Approved ✓':'Awaiting approved copy';
+  document.getElementById('vpBadge').className='badge '+(vpApproved?'b-done':'b-active');
+  document.getElementById('vpFileLbl').textContent=vpApproved?'incident_review_APPROVED.pdf uploaded':'Upload the VP of Operations’ approved copy…';
+
+  // ---- Prevention ----
+  const tgs=tgStats();
+  const tgPts=Math.round(15*(tgs.cred/tgs.req));
+  const crews=+document.getElementById('crews').value||1;
+  const expected=crews*3;
+  const logged=+document.getElementById('hazLogged').value||0;
+  const hazRepPts=Math.round(10*Math.min(1,logged/expected));
+  const hf=+document.getElementById('hazFixed').value||0, ht=+document.getElementById('hazTotal').value||0;
+  const hazFixPts=ht===0?10:Math.round(10*Math.min(1,hf/ht));
+  // incident follow-up (process on time)
+  let follow = cv('pkgLate')?0:10-(cv('lateReport')?5:0)-(cv('lateReview')?5:0); follow=Math.max(0,follow);
+  if(none)follow=10;
+  const aud=+document.getElementById('audits').value||0;
+  const audPts=Math.round(15*Math.min(1,aud/3));
+  const prev=[
+    ['Tailgates — 2 / crew / month',`${tgs.cred} of ${tgs.req} credited`,tgPts,15],
+    ['Hazard & near-miss reporting',`${logged} logged · expect ${expected}`,hazRepPts,10],
+    ['Hazards fixed within 14 days',`${hf} of ${ht} in time`,hazFixPts,10],
+    ['Incident follow-up (package on time)',none?'no incident · full':'report/review/package timing',follow,10],
+    ['Random field audits',`${aud} of 3`,audPts,15],
+  ];
+  // ---- After incident ----
+  let post;
+  if(none){ post=[['Fixes closed in 7 days','no incident',10,10],['Crew retrained in 14 days','no incident',10,10],['30-day follow-up','no incident',10,10],['No repeat of a fixed cause','no incident',5,5],['Yearly reporting check','on file',5,5]];}
+  else{
+    post=[
+      ['Fixes closed in 7 days',cv('fixesInput')?'all closed':'not all in 7d',cv('fixesInput')?10:0,10],
+      ['Crew retrained in 14 days',cv('retrainDone')?'sign-off uploaded':'late/missing',cv('retrainDone')?10:0,10],
+      ['30-day follow-up check',cv('followDone')?'done':'pending',cv('followDone')?10:0,10],
+      ['No repeat of a fixed cause',cv('noRepeat')?'confirmed':'repeat found',cv('noRepeat')?5:0,5],
+      ['Yearly reporting check','on file',5,5],
+    ];
+  }
+  const render=(a)=>a.map(r=>`<div class="li"><div><div class="lbl">${r[0]}</div><div class="src">↳ ${r[1]}</div></div><div class="pts">${r[2]}<small>/${r[3]}</small></div></div>`).join('');
+  document.getElementById('prevRows').innerHTML=render(prev);
+  document.getElementById('postRows').innerHTML=render(post);
+  const prevSum=prev.reduce((s,r)=>s+r[2],0), postSum=post.reduce((s,r)=>s+r[2],0);
+  document.getElementById('prevTot').textContent=prevSum+' / 60';
+  document.getElementById('postTot').textContent=postSum+' / 40';
+  let score=hs?0:prevSum+postSum;
+  // ring + bands
+  document.getElementById('scoreNum').textContent=score;
+  document.getElementById('navScore').textContent=score;
+  const ring=document.getElementById('ringfg'); ring.style.strokeDashoffset=408-(408*score/100);
+  const col=score>=90?'#16a34a':score>=80?'#d97706':'#dc2626'; ring.setAttribute('stroke',col);
+  const bcl=score>=90?'hi':score>=80?'mid':'lo';
+  const btxt=hs?'Hard stop · 0':(score>=90?'On track · 90+':score>=80?'Watch · 80–89':'Below · <80');
+  ['band','navBand'].forEach(id=>{const e=document.getElementById(id);e.className='band '+bcl+(id==='navBand'?'':'');e.textContent=btxt;});
+  // payout
+  const t=document.getElementById('mgr').value, pay=document.getElementById('payout');
+  if(t==='branch'){pay.innerHTML=`<div style="display:flex;justify-content:space-between;padding:.2rem 0"><span>Safety → Health Score</span><b>${(score*0.30).toFixed(1)} / 30</b></div><div style="display:flex;justify-content:space-between;padding:.2rem 0"><span>Rule</span><span>score × 0.30</span></div>`;
+    document.getElementById('payoutNote').textContent='Branch Mgr: safety is 30 of 100 Health points; dollars computed in payroll.';}
+  else{const tier=score>=90?'$1,000 tier':score>=80?'partial tier':'$0 tier';
+    pay.innerHTML=`<div style="display:flex;justify-content:space-between;padding:.2rem 0"><span>Quarter band</span><b>${score>=90?'90–100':score>=80?'80–89':'<80'}</b></div><div style="display:flex;justify-content:space-between;padding:.2rem 0"><span>Payroll tier (not stored)</span><span>${tier}</span></div>`;
+    document.getElementById('payoutNote').textContent='Only the 0–100 score is stored here; the dollar amount lives in payroll.';}
+  // pipeline
+  const steps=[['Report','Stage 1',true],['HR+Mgr Review','Stage 2',true],['VP Approval','Stage 3',vpApproved],['Retraining','Stage 4',cv('retrainDone')],['30-day Follow-up','Stage 5',cv('followDone')]];
+  document.getElementById('pipe').innerHTML=steps.map((s,i)=>{
+    const cls=s[2]?'done':(i===2&&!vpApproved?'active':'wait');
+    return `<div class="pstep ${cls}" onclick="tab('incident')"><div class="n">${s[1]}</div><div class="t">${s[0]}</div><div class="s">${s[2]?'✓ Done':(cls==='active'?'● In progress':'○ Pending')}</div></div>`;
+  }).join('');
+}
+// ---- incident register ----
+const REG=[
+  ['INC-2027-014','Feb 3','Injury','#e11d48','LA · Crew 4','Laceration, left hand','In follow-up',1850],
+  ['INC-2027-013','Jan 28','Vehicle','#2563eb','OC · Crew 2','Backing collision, F-250 vs. gate','Closed',4200],
+  ['INC-2027-011','Jan 19','Client property','#7c3aed','LA · Crew 7','Irrigation line struck at client site','Closed',1100],
+  ['INC-2027-009','Jan 15','Company property','#d97706','IE · Crew 5','Mower deck damaged on curb','Closed',650],
+  ['INC-2027-006','Jan 9','Near-miss','#0891b2','OC · Crew 1','Near-miss: falling limb, no injury','Closed',0],
+  ['INC-2027-003','Jan 4','Injury','#e11d48','IE · Crew 6','Strain lifting, first aid only','Closed',0],
+];
+function money(n){return '$'+n.toLocaleString()}
+function renderRegister(){
+  const byType={};let total=0;
+  REG.forEach(r=>{byType[r[2]]=(byType[r[2]]||0); total+=r[7];});
+  const types=['Injury','Vehicle','Company property','Client property','Near-miss'];
+  const cols={'Injury':'#e11d48','Vehicle':'#2563eb','Company property':'#d97706','Client property':'#7c3aed','Near-miss':'#0891b2'};
+  document.getElementById('regCards').innerHTML =
+    `<div class="card" style="padding:.8rem"><div style="font-size:.62rem;font-weight:800;color:var(--muted);text-transform:uppercase">Total incidents</div><div style="font-size:1.6rem;font-weight:900">${REG.length}</div></div>`+
+    types.map(t=>{const n=REG.filter(r=>r[2]===t).length,c=REG.filter(r=>r[2]===t).reduce((s,r)=>s+r[7],0);
+      return `<div class="card" style="padding:.8rem"><div style="font-size:.62rem;font-weight:800;color:${cols[t]};text-transform:uppercase">${t}</div><div style="font-size:1.6rem;font-weight:900">${n}</div><div class="muted">${money(c)}</div></div>`;}).join('');
+  const rows=REG.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td><span class="pill" style="background:${r[3]}22;color:${r[3]}">${r[2]}</span></td><td>${r[4]}</td><td>${r[5]}</td><td><span class="chip ${r[6]==='Closed'?'ok':'warn'}">${r[6]}</span></td><td style="text-align:right;font-weight:700">${money(r[7])}</td></tr>`).join('');
+  document.getElementById('regTable').innerHTML=
+    '<tr><th>ID</th><th>Date</th><th>Type</th><th>Branch / Crew</th><th>Description</th><th>Status</th><th style="text-align:right">Cost</th></tr>'+rows+
+    `<tr style="background:var(--surface2)"><td colspan="6" style="text-align:right;font-weight:800">Total 2027 incident cost</td><td style="text-align:right;font-weight:900">${money(total)}</td></tr>`;
+}
+function tab(v){document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.v===v));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('active',s.id==='view-'+v));}
+renderTG();renderRegister();calc();
+</script>
+</body>
+</html>
