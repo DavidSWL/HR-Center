@@ -383,10 +383,12 @@
               <div class="card-h" style="background:var(--oregon)"><h3 style="color:#fff">Prevention</h3><span id="dash-prev-tot" style="color:#fff"></span></div>
               <div id="dash-prev-rows"></div>
             </div>
-            <div class="card" style="overflow:hidden;background:var(--bg)">
+            <div class="card" style="overflow:hidden;background:var(--bg);margin-bottom:14px">
               <div class="card-h" style="background:#5B21B6"><h3 style="color:#fff">After an incident</h3><span id="dash-post-tot" style="color:#fff"></span></div>
               <div id="dash-post-rows"></div>
             </div>
+            <button class="gh" type="button" id="view-scorecard-btn">View / print scorecard</button>
+            <button class="gh" type="button" id="download-scorecard-btn">Download scorecard PDF</button>
           </div>
         </div>
       </div>
@@ -2005,6 +2007,110 @@ function renderDashDetail() {
   document.getElementById('dash-prev-tot').textContent = `${s.prevTotal} / 60`;
   document.getElementById('dash-post-tot').textContent = `${s.postTotal} / 40`;
 }
+
+// ---- Scorecard print / PDF export ----
+function scorecardDocHtml(mgrKey, qStr) {
+  const info = MGR_INFO[mgrKey];
+  const s = scoreManagerQuarter(mgrKey, qStr);
+  const band = s.hardStop ? { cls: 'bad', text: 'Hard stop · 0' } : scoreBand(s.score);
+  const bonus = bonusSoFar(s.score, info.type);
+  const rowsHtml = (rows) => rows.map((r) => `<div class="form-cell" style="display:flex;justify-content:space-between;gap:10px"><span>${escapeHtml(r[0])} <span style="color:#777">— ${escapeHtml(String(r[1]))}</span></span><b>${r[2]} / ${r[3]}</b></div>`).join('');
+  return `
+    <div class="form-doc-inner">
+      <div class="form-head"><img src="${LOGO_DATA_URL}" alt="SouthWest Landscape"><div class="wordmark">SouthWest<br>Landscape</div></div>
+      <h1 class="form-title">Quarterly Safety Scorecard — ${escapeHtml(qStr)}</h1>
+      <div class="form-grid c2">
+        <div class="form-cell"><b>Manager</b>${escapeHtml(info.name)}</div>
+        <div class="form-cell"><b>Title</b>${escapeHtml(info.title)}</div>
+      </div>
+      <div class="form-section">Prevention — ${s.prevTotal} / 60</div>
+      ${rowsHtml(s.prevRows)}
+      <div class="form-section">After an incident — ${s.postTotal} / 40</div>
+      ${rowsHtml(s.postRows)}
+      <div class="form-section">Result</div>
+      <div class="form-grid c3">
+        <div class="form-cell"><b>Score</b>${s.score} / 100</div>
+        <div class="form-cell"><b>Band</b>${escapeHtml(band.text)}</div>
+        <div class="form-cell"><b>${info.type === 'branch' ? 'Health Score points' : 'Bonus so far'}</b>${escapeHtml(bonus.text)}</div>
+      </div>
+    </div>
+  `;
+}
+document.getElementById('view-scorecard-btn').addEventListener('click', () => {
+  const sheet = document.getElementById('doc-sheet');
+  sheet.innerHTML = scorecardDocHtml(document.getElementById('dash-detail-mgr').value, document.getElementById('dash-quarter').value);
+  sheet.hidden = false;
+  sheet.scrollIntoView({ behavior: 'smooth' });
+});
+
+async function buildScorecardPdf(mgrKey, qStr) {
+  const info = MGR_INFO[mgrKey];
+  const s = scoreManagerQuarter(mgrKey, qStr);
+  const band = s.hardStop ? { text: 'Hard stop · 0' } : scoreBand(s.score);
+  const bonus = bonusSoFar(s.score, info.type);
+  const { PDFDocument, StandardFonts, rgb } = PDFLib;
+  const pdf = await PDFDocument.create();
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const reg = await pdf.embedFont(StandardFonts.Helvetica);
+  const logoBytes = new Uint8Array(await (await fetch(LOGO_DATA_URL)).arrayBuffer());
+  const logoImg = await pdf.embedPng(logoBytes);
+  const logoH = 34;
+  const logoDims = logoImg.scale(logoH / logoImg.height);
+  const M = 50, PW = 612, PH = 792, BOTTOM = 56;
+  const dark = rgb(0.24, 0.24, 0.24);
+  let page = pdf.addPage([PW, PH]);
+  let y = PH - 50;
+  function text(str, x, yy, opts = {}) { page.drawText(str || '', { x, y: yy, size: opts.size || 10, font: opts.font || reg, color: opts.color || rgb(0.07, 0.07, 0.07) }); }
+  function ensureSpace(h) { if (y - h < BOTTOM) { page = pdf.addPage([PW, PH]); y = PH - 50; } }
+  function sectionHeader(label) { ensureSpace(30); page.drawRectangle({ x: M, y: y - 18, width: PW - 2 * M, height: 18, color: dark }); text(label, M + 6, y - 13, { size: 9, font: bold, color: rgb(1, 1, 1) }); y -= 27; }
+  function scoreRow(r) {
+    ensureSpace(20);
+    text(r[0], M, y, { size: 9.5, font: reg });
+    text(`(${r[1]})`, M + 230, y, { size: 8.5, font: reg, color: rgb(0.45, 0.45, 0.45) });
+    text(`${r[2]} / ${r[3]}`, PW - M - 46, y, { size: 9.5, font: bold });
+    y -= 16;
+  }
+
+  page.drawImage(logoImg, { x: M, y: y - logoH + 6, width: logoDims.width, height: logoH });
+  y -= logoH + 12;
+  text(`Quarterly Safety Scorecard — ${qStr}`, M, y, { size: 16, font: bold });
+  y -= 18;
+  text(`${info.name} — ${info.title}`, M, y, { size: 11, font: reg });
+  y -= 22;
+
+  sectionHeader(`PREVENTION — ${s.prevTotal} / 60`);
+  s.prevRows.forEach(scoreRow);
+  y -= 6;
+  sectionHeader(`AFTER AN INCIDENT — ${s.postTotal} / 40`);
+  s.postRows.forEach(scoreRow);
+  y -= 10;
+  ensureSpace(50);
+  text(`SCORE: ${s.score} / 100`, M, y, { size: 13, font: bold });
+  y -= 18;
+  text(`Band: ${band.text}`, M, y, { size: 10.5, font: reg });
+  y -= 16;
+  text(`${info.type === 'branch' ? 'Health Score points' : 'Bonus so far'}: ${bonus.text}`, M, y, { size: 10.5, font: reg });
+
+  return pdf.save();
+}
+document.getElementById('download-scorecard-btn').addEventListener('click', async () => {
+  const mgrKey = document.getElementById('dash-detail-mgr').value;
+  const qStr = document.getElementById('dash-quarter').value;
+  try {
+    const bytes = await buildScorecardPdf(mgrKey, qStr);
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Safety Scorecard - ${MGR_INFO[mgrKey].name} - ${qStr}.pdf`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast('Scorecard PDF downloaded.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not generate the PDF — ' + err.message, 'error');
+  }
+});
 
 // ---- Data tab ----
 // REAL_2026 / REG_2026: the actual 2026 incident register, transcribed
