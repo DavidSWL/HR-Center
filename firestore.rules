@@ -428,6 +428,50 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Safety 2027 quarterly manager workflow -- a separate, parallel
+    // incident process from the regular Incidents/incident_reviews
+    // pages, per the owner's explicit choice not to share data between
+    // them. One evolving document per incident carries it through
+    // report -> review -> VP response -> retraining -> close-out.
+    function safety2027FilesOk(data) {
+      return vpPdfOk(data)
+        && (!('training_signin_data_url' in data) || data.training_signin_data_url == null || data.training_signin_data_url.size() < 700000)
+        && (!('training_signature_data_url' in data) || data.training_signature_data_url == null || data.training_signature_data_url.size() < 700000);
+    }
+    match /safety2027_cases/{caseId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data) && safety2027FilesOk(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data) && safety2027FilesOk(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Tailgate log for the same Safety 2027 program -- kept separate from
+    // safety_meetings for the same reason as the cases above.
+    match /safety2027_tailgates/{tailgateId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Field audits for the same Safety 2027 program -- kept separate from
+    // field_audits for the same reason as the cases and tailgates above.
+    match /safety2027_audits/{auditId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Per-manager, per-quarter crew count and hard-stop flag for the
+    // Safety 2027 scorecard -- one doc per manager per quarter, doc id
+    // "<managerKey>_<YYYY-Qn>".
+    match /safety2027_manager_quarters/{docId} {
+      allow read: if isHrUser();
+      allow create, update: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
+      allow delete: if false;
+    }
+
     // ---- foreman training ---------------------------------------------
     // David runs these live (call or in person) and checks off who
     // attended — foremen never log in themselves. Topics are reusable
