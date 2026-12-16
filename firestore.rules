@@ -104,6 +104,51 @@ service cloud.firestore {
         || data.image_data_url.size() < 1300000;
     }
 
+    // Rules can't sum byte sizes across a list, so this backstop just
+    // caps the COUNT to match the client-side cap in safety.html — each
+    // photo is already resized/compressed there before it ever reaches
+    // here, same reasoning as photoSizeOk/applicationPageSizeOk above.
+    function incidentPhotosOk(data) {
+      return !('photo_data_urls' in data) || data.photo_data_urls == null
+        || data.photo_data_urls.size() <= 6;
+    }
+
+    // A signed toll review sheet (scan or phone photo), same data: URI
+    // pattern as the photo fields above. tolls.html caps the file at
+    // 500KB before it's ever base64-encoded here, so 700,000 chars
+    // leaves headroom for that plus the rest of the document while
+    // staying safely under Firestore's 1MiB-per-document ceiling —
+    // unlike photoSizeOk/applicationPageSizeOk's larger thresholds,
+    // which cut it close to that ceiling on their own.
+    function tollSheetFileOk(data) {
+      return !('signed_file_data_url' in data) || data.signed_file_data_url == null
+        || data.signed_file_data_url.size() < 700000;
+    }
+
+    // A photographed/scanned retraining sign-in sheet, same data: URI
+    // pattern as the fields above — retraining.html (via docgen.html)
+    // resizes/compresses client-side before this is ever reached.
+    function signInSheetOk(data) {
+      return !('sign_in_sheet_data_url' in data) || data.sign_in_sheet_data_url == null
+        || data.sign_in_sheet_data_url.size() < 700000;
+    }
+
+    // The VP's filled-out Incident Review PDF, same data: URI pattern as
+    // the fields above — docgen.html caps the file at 500KB client-side
+    // before it's ever base64-encoded here.
+    function vpPdfOk(data) {
+      return !('vp_pdf_data_url' in data) || data.vp_pdf_data_url == null
+        || data.vp_pdf_data_url.size() < 700000;
+    }
+
+    // Before/after vehicle condition photos — same count-cap backstop as
+    // incidentPhotosOk above (vehicles.html resizes/compresses each one
+    // client-side before it ever reaches here).
+    function vehiclePhotosOk(data) {
+      return (!('photos_out' in data) || data.photos_out == null || data.photos_out.size() <= 6)
+        && (!('photos_in' in data) || data.photos_in == null || data.photos_in.size() <= 6);
+    }
+
     // ---- users ------------------------------------------------------------
     // Role assignment is how every other rule below decides who can do
     // what, so it is not something the app itself is allowed to change.
@@ -297,8 +342,66 @@ service cloud.firestore {
     match /incidents/{incidentId} {
       allow read: if isHrUser();
       allow create: if isHrUser() && isClean(request.resource.data)
-        && stamped(request.resource.data);
+        && stamped(request.resource.data) && incidentPhotosOk(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data) && incidentPhotosOk(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Interview Notes (SWL-INC-1) — one or more per incident, FK'd by
+    // incident_id. Never holds a diagnosis/doctor's notes/restrictions —
+    // isClean() already rejects those field names same as everywhere else.
+    match /incident_interviews/{interviewId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
       allow update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Retraining Record (SWL-INC-3) — optionally FK'd to an incident via
+    // incident_id, but can also stand alone for general crew retraining.
+    match /retraining_sessions/{sessionId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data)
+        && stamped(request.resource.data) && signInSheetOk(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data) && signInSheetOk(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Incident Review & Comparison — the what-happened/right-way review
+    // HR does with the manager, FK'd by incident_id. The VP has no login,
+    // so her comments and retraining deadline come back on the fillable
+    // PDF she returns and get typed in here by whoever has it — never
+    // holds a diagnosis or medical detail, same as every other safety
+    // record.
+    match /incident_reviews/{reviewId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data) && vpPdfOk(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data) && vpPdfOk(request.resource.data);
+      allow delete: if false;
+    }
+
+    // ---- vehicles ------------------------------------------------------
+    // One record per vehicle — plate/transponder here are what Toll
+    // Tracker matches statement charges against (not a flat field on the
+    // employee record). Never deleted so a vehicle's full assignment
+    // history stays intact even once it's sold/retired (active: false).
+    match /vehicles/{vehicleId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if false;
+    }
+
+    // One record per assignment period (handoff through return) — the
+    // before/after condition photos and notes both live here, FK'd to
+    // both the vehicle and the employee. status flips active -> returned
+    // on return; never deleted, same reasoning as every other record
+    // that documents who-had-what-when.
+    match /vehicle_assignments/{assignmentId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data)
+        && stamped(request.resource.data) && vehiclePhotosOk(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data) && vehiclePhotosOk(request.resource.data);
       allow delete: if false;
     }
 
@@ -311,6 +414,17 @@ service cloud.firestore {
     match /safety_meetings/{meetingId} {
       allow read: if isHrUser();
       allow create, update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Random field safety audits (HR/Safety walking a job site with the
+    // paper "Field Safety Audit" checklist) -- feeds the Random field
+    // audits measure on the safety bonus scorecard. Never deleted, same
+    // reasoning as safety_meetings: it's a record of what was found.
+    match /field_audits/{auditId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data);
       allow delete: if false;
     }
 
@@ -380,6 +494,39 @@ service cloud.firestore {
       }
     }
 
+    // ---- calendar appointments -------------------------------------------
+    // Plain time-based entries (interviews, meetings) shown on the Tasks
+    // calendar alongside tasks and reviews -- no assignee/completion
+    // workflow of their own, just a title, date, and optional time.
+    match /calendar_events/{eventId} {
+      allow read: if isHrUser();
+      allow create, update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if canDeleteTasks();
+    }
+
+    // ---- HR budget ---------------------------------------------------------
+    // Expense line items (events, gifts, awards, general purchases) -- never
+    // per-person salary figures. isClean() already blocks any pay/SSN/DOB
+    // field here same as everywhere else; this collection just adds the
+    // normal HR-staff read/write, David-or-Tanya-delete pattern.
+    match /hr_budget_items/{itemId} {
+      allow read: if isHrUser();
+      allow create, update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if canDeleteTasks();
+    }
+
+    // ---- weekly focus / recap -------------------------------------------
+    // One shared doc per week (id = that week's Monday), so David and Tanya
+    // always have a place to see where the other left off. The current
+    // week's entry can be amended as the week goes; delete is off so past
+    // weeks stay on file as a running record, the same append-only spirit
+    // as task reassignments above.
+    match /weekly_updates/{weekId} {
+      allow read: if isHrUser();
+      allow create, update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if false;
+    }
+
     // ---- training ---------------------------------------------------------
     match /training_modules/{moduleId} {
       allow read: if isHrUser();
@@ -427,6 +574,52 @@ service cloud.firestore {
         && stamped(request.resource.data);
       allow update: if isHrUser() && isClean(request.resource.data);
       allow delete: if isHrUser();
+    }
+
+    // ---- toll tracker -----------------------------------------------------
+    // Toll charge amounts are a vehicle/fuel-cost record, not compensation
+    // data — isClean() still blocks any pay/SSN/DOB field here same as
+    // everywhere else, and there's no comp-like field to enter in the UI
+    // in the first place. No David-only restriction: any HR staff can
+    // import a statement, review charges, and mark one personal.
+    match /toll_statements/{statementId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data)
+        && stamped(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if false; // import history — append only
+    }
+
+    match /tolls/{tollId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data)
+        && stamped(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Doc id is "{statementId}__{empId}" — one review-sheet record per
+    // driver per statement, written with setDoc(merge:true) as the sheet
+    // moves from generated to returned, so both create and update need
+    // the same checks.
+    match /toll_sheets/{sheetId} {
+      allow read: if isHrUser();
+      allow create, update: if isHrUser() && isClean(request.resource.data)
+        && stamped(request.resource.data) && tollSheetFileOk(request.resource.data);
+      allow delete: if false;
+    }
+
+    // One per employee per batch of charges confirmed personal — this is
+    // the record a write-up creates for payroll the moment Toll Tracker
+    // generates it, same "generating a document files its record"
+    // pattern as everywhere else. payroll_status flips to 'submitted' via
+    // update once HR has actually handed it to the payroll vendor.
+    match /toll_deductions/{deductionId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data)
+        && stamped(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if false;
     }
 
     // ---- settings (managed lists) -----------------------------------

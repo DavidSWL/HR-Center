@@ -27,6 +27,7 @@ export const HR_SIGNER = {
 // (both English and Spanish versions share this same 24-item list).
 export const ONBOARDING_CHECKLIST = [
   { en: 'Offer Letter', es: 'Carta de Oferta' },
+  { en: 'Job Description', es: 'Descripción del Puesto' },
   { en: 'Resume', es: 'Currículum' },
   { en: 'Application', es: 'Solicitud' },
   { en: 'Emergency Contact', es: 'Contacto de Emergencia' },
@@ -50,4 +51,5 @@ export const ONBOARDING_CHECKLIST = [
   { en: 'Acknowledgment of Receipt of Handbook', es: 'Acuse de Recibo del Manual del Empleado' },
   { en: 'Acknowledgment of Receipt of Handbook – Copy for file', es: 'Acuse de Recibo del Manual del Empleado – Copia para el archivo' },
   { en: 'Acknowledgment of Receipt of Discrimination, Harassment and Retaliation Prevention Policy', es: 'Acuse de Recibo de la Política de Prevención de Discriminación, Acoso y Represalias' },
+  { en: 'Equal Employment Opportunity (EEO-1) Self-Identification', es: 'Autoidentificación de Igualdad de Oportunidades de Empleo (EEO-1)' },
 ];

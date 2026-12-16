@@ -38,6 +38,7 @@ export const NAV_SECTIONS = [
     label: 'Safety',
     items: [
       { key: 'incidents', label: 'Incidents', href: 'safety.html', built: true },
+      { key: 'fieldaudits', label: 'Field audits', href: 'fieldaudits.html', built: true },
       // Safety meetings tab pulled from nav for now, per request — the page
       // itself and its data are untouched, just unlinked.
     ],
@@ -53,6 +54,7 @@ export const NAV_SECTIONS = [
       { key: 'tasks', label: 'Tasks', href: 'tasks.html', built: true },
       { key: 'training', label: 'Team training', href: 'training.html', built: true },
       { key: 'tolls', label: 'Toll tracker', href: 'tolls.html', built: true },
+      { key: 'vehicles', label: 'Vehicles', href: 'vehicles.html', built: true },
     ],
   },
   {
