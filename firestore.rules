@@ -463,6 +463,15 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Per-manager, per-quarter crew count and hard-stop flag for the
+    // Safety 2027 scorecard -- one doc per manager per quarter, doc id
+    // "<managerKey>_<YYYY-Qn>".
+    match /safety2027_manager_quarters/{docId} {
+      allow read: if isHrUser();
+      allow create, update: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
+      allow delete: if false;
+    }
+
     // ---- foreman training ---------------------------------------------
     // David runs these live (call or in person) and checks off who
     // attended — foremen never log in themselves. Topics are reusable

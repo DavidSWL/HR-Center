@@ -22,6 +22,16 @@
 .tabs .tab{padding:9px 20px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;color:var(--faint);border-right:1px solid var(--line)}
 .tabs .tab:last-child{border-right:none}
 .tabs .tab.active{background:var(--accent);color:#fff}
+/* Stat-tile grid, same convention as dashboard.html's "Needs attention"
+   tiles — kept inline per-page there too, nothing new introduced. */
+.attn-grid{display:grid}
+.attn-tile{padding:14px 16px;border-right:1px solid var(--line)}
+.attn-tile:last-child{border-right:none}
+.attn-tile .v{font-family:var(--display);font-size:22px;line-height:1}
+.attn-tile .k{font-size:11px;font-weight:600;margin-top:5px;text-transform:uppercase;letter-spacing:.03em;color:var(--faint)}
+.issuebar{display:grid;grid-template-columns:1fr 2fr auto;gap:8px;align-items:center;padding:6px 16px;font-size:12.5px}
+.issuebar .trk{height:8px;background:var(--panel);border-radius:4px;overflow:hidden}
+.issuebar .trk i{display:block;height:100%;background:var(--accent)}
 </style>
 </head>
 <body>
@@ -51,6 +61,8 @@
         <div class="tab active" data-tab="incidents">Incident workflow</div>
         <div class="tab" data-tab="tailgates">Tailgates</div>
         <div class="tab" data-tab="hazardsaudits">Hazards &amp; Audits</div>
+        <div class="tab" data-tab="dashboard">Dashboard</div>
+        <div class="tab" data-tab="data">Data</div>
       </div>
 
       <div id="tab-incidents">
@@ -344,6 +356,108 @@
         </div>
       </div>
 
+      <div id="tab-dashboard" class="no-print" hidden>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Quarterly scorecard — all managers</h3><span></span></div>
+          <div class="tools"><select class="inp" id="dash-quarter"></select></div>
+          <table>
+            <thead><tr><th>Manager</th><th>Title</th><th style="text-align:right">Prevention</th><th style="text-align:right">After incident</th><th style="text-align:right">Score</th><th>Band</th><th style="text-align:right">Bonus so far</th></tr></thead>
+            <tbody id="dash-rows"></tbody>
+          </table>
+          <div class="legend">Prevention 60 (tailgates, hazard &amp; near-miss reporting, hazard fixes, incident follow-up, field audits) + After an incident 40 (fixes closed, retraining, 30-day follow-up, no repeat, yearly reporting) — a hard stop sets the whole quarter to 0. Branch managers' score only ever feeds Health Score points (score × 0.30); payroll sets the dollar amount. Enhancements and Trees have an actual quarterly tier.</div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Per-manager settings, this quarter</h3><span>Crew count and hard stop</span></div>
+          <table>
+            <thead><tr><th>Manager</th><th>Crews</th><th>Hard stop (fatality / willful citation / retaliation / hidden injury)</th></tr></thead>
+            <tbody id="dash-settings-rows"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h3>Score detail</h3><span></span></div>
+          <div class="card-body">
+            <select class="f-in" id="dash-detail-mgr" style="margin-bottom:14px"></select>
+            <div class="card" style="overflow:hidden;margin-bottom:12px;background:var(--bg)">
+              <div class="card-h" style="background:var(--oregon)"><h3 style="color:#fff">Prevention</h3><span id="dash-prev-tot" style="color:#fff"></span></div>
+              <div id="dash-prev-rows"></div>
+            </div>
+            <div class="card" style="overflow:hidden;background:var(--bg)">
+              <div class="card-h" style="background:#5B21B6"><h3 style="color:#fff">After an incident</h3><span id="dash-post-tot" style="color:#fff"></span></div>
+              <div id="dash-post-rows"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-data" class="no-print" hidden>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Cost breakdown — 2027</h3><span id="data-cost-summary-27">—</span></div>
+          <div class="attn-grid" id="data-cost-tiles-27" style="grid-template-columns:repeat(6,1fr)"></div>
+        </div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Cost breakdown — 2026 (actual)</h3><span id="data-cost-summary-26">—</span></div>
+          <div class="attn-grid" id="data-cost-tiles-26" style="grid-template-columns:repeat(8,1fr)"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>2026 vs 2027 — on track?</h3><span>2027 annualized from the months actually on file</span></div>
+          <div class="attn-grid" id="data-yoy-tiles" style="grid-template-columns:repeat(6,1fr)"></div>
+          <table>
+            <thead><tr><th>Type</th><th style="text-align:right">2026 actual</th><th style="text-align:right">2027 annualized</th><th style="text-align:right">Change</th></tr></thead>
+            <tbody id="data-yoy-rows"></tbody>
+          </table>
+        </div>
+
+        <div class="two" style="margin-bottom:16px">
+          <div class="card">
+            <div class="card-h"><h3>Manager ranking — 2027</h3><span>Worst to best</span></div>
+            <table><thead><tr><th>#</th><th>Manager</th><th style="text-align:right">Incidents</th><th style="text-align:right">Cost</th><th>Note</th></tr></thead><tbody id="data-rank27-rows"></tbody></table>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Manager ranking — 2026</h3><span>Worst to best</span></div>
+            <table><thead><tr><th>#</th><th>Manager</th><th style="text-align:right">Incidents</th><th style="text-align:right">Cost</th><th>Note</th></tr></thead><tbody id="data-rank26-rows"></tbody></table>
+          </div>
+        </div>
+
+        <div class="two" style="margin-bottom:16px">
+          <div class="card">
+            <div class="card-h"><h3>Common issues — 2027</h3><span>By root cause</span></div>
+            <div id="data-issues27-body"></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Common issues — 2026</h3><span>By type</span></div>
+            <div id="data-issues26-body"></div>
+          </div>
+        </div>
+
+        <div class="two" style="margin-bottom:16px">
+          <div class="card">
+            <div class="card-h"><h3>Repeat employees — 2027</h3><span></span></div>
+            <table><thead><tr><th>Employee</th><th style="text-align:right">Incidents</th><th>Types</th></tr></thead><tbody id="data-repeat27-rows"></tbody></table>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Repeat employees — 2026</h3><span></span></div>
+            <table><thead><tr><th>Employee</th><th style="text-align:right">Incidents</th><th>Types</th></tr></thead><tbody id="data-repeat26-rows"></tbody></table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>2027 incident register</h3><span style="display:flex;align-items:center;gap:10px"><span id="data-reg27-summary">—</span><button class="gh" type="button" id="data-reg27-toggle">Show</button></span></div>
+          <div id="data-reg27-wrap" hidden>
+            <table><thead><tr><th>Date</th><th>Type</th><th>Manager</th><th>Employee</th><th>Cause</th><th style="text-align:right">Cost</th></tr></thead><tbody id="data-reg27-rows"></tbody></table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h3>2026 incident register</h3><span style="display:flex;align-items:center;gap:10px"><span id="data-reg26-summary">—</span><button class="gh" type="button" id="data-reg26-toggle">Show</button></span></div>
+          <div id="data-reg26-wrap" hidden>
+            <table><thead><tr><th>Date</th><th>Employee</th><th>Type</th><th>Recordable</th><th>Refused</th><th>Division</th><th style="text-align:right">Cost</th></tr></thead><tbody id="data-reg26-rows"></tbody></table>
+          </div>
+        </div>
+      </div>
+
     </section>
   </div>
 </div>
@@ -404,6 +518,9 @@
         <select class="f-in" id="rv-preventable"><option value="">Select…</option><option value="yes">Yes</option><option value="no">No</option></select>
       </div>
       <div class="field"><label class="f-lab">Manager notes</label><textarea class="f-in" id="rv-notes" rows="4"></textarea></div>
+      <div class="field"><label class="f-lab">Date corrective fixes closed</label><input class="f-in" id="rv-fixesclosed" type="date">
+        <span class="dim" style="font-size:11px">The owner-and-date corrective actions from the review above — scored on time within 7 days of being reported.</span>
+      </div>
     </div>
     <div class="modal-actions">
       <button class="gh" type="button" id="review-cancel">Cancel</button>
@@ -704,6 +821,7 @@ document.getElementById('edit-review-btn').addEventListener('click', () => {
   document.getElementById('rv-rootcause').value = c.root_cause || '';
   document.getElementById('rv-preventable').value = c.preventable || '';
   document.getElementById('rv-notes').value = c.manager_notes || '';
+  document.getElementById('rv-fixesclosed').value = c.fixes_closed_date || '';
   document.getElementById('review-overlay').hidden = false;
 });
 document.getElementById('review-close').addEventListener('click', () => { document.getElementById('review-overlay').hidden = true; });
@@ -718,6 +836,7 @@ document.getElementById('review-save').addEventListener('click', async () => {
     root_cause: document.getElementById('rv-rootcause').value.trim(),
     preventable: document.getElementById('rv-preventable').value,
     manager_notes: document.getElementById('rv-notes').value.trim(),
+    fixes_closed_date: document.getElementById('rv-fixesclosed').value,
   };
   try {
     await setDoc(doc(db, 'safety2027_cases', currentCase.id), data, { merge: true });
@@ -955,6 +1074,7 @@ function renderCaseView() {
     ['Root cause', c.root_cause || '—'],
     ['Preventable?', { yes: 'Yes', no: 'No' }[c.preventable] || '—'],
     ['Manager notes', c.manager_notes || '—'],
+    ['Corrective fixes closed', c.fixes_closed_date ? fmtDateOnly(c.fixes_closed_date) : '—'],
   ].map(([l, v]) => `<div class="field"><label class="f-lab">${l}</label><div style="font-size:13px">${escapeHtml(String(v))}</div></div>`).join('')
     : '<div class="dim" style="font-size:12.5px">Not started yet.</div>';
 
@@ -1182,6 +1302,10 @@ document.querySelectorAll('#top-tabs .tab').forEach((btn) => {
     document.getElementById('tab-incidents').hidden = btn.dataset.tab !== 'incidents';
     document.getElementById('tab-tailgates').hidden = btn.dataset.tab !== 'tailgates';
     document.getElementById('tab-hazardsaudits').hidden = btn.dataset.tab !== 'hazardsaudits';
+    document.getElementById('tab-dashboard').hidden = btn.dataset.tab !== 'dashboard';
+    document.getElementById('tab-data').hidden = btn.dataset.tab !== 'data';
+    if (btn.dataset.tab === 'dashboard') renderDashboard();
+    if (btn.dataset.tab === 'data') renderData();
   });
 });
 
@@ -1657,11 +1781,497 @@ document.getElementById('audit-form').addEventListener('submit', async (e) => {
 });
 document.getElementById('au-date').value = new Date().toISOString().slice(0, 10);
 
+// ---- Dashboard: the real quarterly scoring engine ----
+// Formula is verbatim from the owner's own reference mock
+// (e525209b-safety-2027-mock.html's calc()) -- the actual source for
+// the "Prevention 60 + After an incident 40" categories, not a guess.
+const MGR_INFO = {
+  OC: { name: 'Jim Cunningham', title: 'Branch Manager (OC)', type: 'branch' },
+  LA: { name: 'Yocelin Reynoso Prado', title: 'Branch Manager (LA)', type: 'branch' },
+  IE: { name: 'Todd Shaw', title: 'Branch Manager (IE)', type: 'branch' },
+  Enhancements: { name: 'Ricardo Gonzalez', title: 'Enhancement Manager', type: 'dollar' },
+  Trees: { name: 'Luis Espino', title: 'Tree Care Ops Manager', type: 'dollar' },
+};
+const MGR_ORDER = ['OC', 'LA', 'IE', 'Enhancements', 'Trees'];
+
+function daysBetween(a, b) { return Math.round((new Date(b) - new Date(a)) / 86400000); }
+function quarterOf(dateStr) {
+  if (!dateStr) return null;
+  const y = dateStr.slice(0, 4), m = Number(dateStr.slice(5, 7));
+  if (!y || !m) return null;
+  return `${y}-Q${Math.ceil(m / 3)}`;
+}
+function quarterMonths(qStr) {
+  const [y, q] = qStr.split('-Q').map(Number);
+  const first = (q - 1) * 3 + 1;
+  return [0, 1, 2].map((i) => `${y}-${String(first + i).padStart(2, '0')}`);
+}
+function inQuarter(dateStr, qStr) {
+  if (!dateStr) return false;
+  return quarterMonths(qStr).includes(dateStr.slice(0, 7));
+}
+
+let mgrQuarterSettings = {};
+async function loadMgrQuarterSettings() {
+  const snap = await getDocs(collection(db, 'safety2027_manager_quarters'));
+  mgrQuarterSettings = {};
+  snap.docs.forEach((d) => { mgrQuarterSettings[d.id] = { id: d.id, ...d.data() }; });
+}
+function mgrQSetting(mgrKey, qStr) {
+  return mgrQuarterSettings[`${mgrKey}_${qStr}`] || { crew_count: 1, hard_stop: false };
+}
+async function saveMgrQSetting(mgrKey, qStr, patch) {
+  const id = `${mgrKey}_${qStr}`;
+  const existing = mgrQuarterSettings[id] || {};
+  const data = { manager_key: mgrKey, quarter: qStr, crew_count: existing.crew_count ?? 1, hard_stop: existing.hard_stop ?? false, ...patch };
+  await setDoc(doc(db, 'safety2027_manager_quarters', id), { ...data, entered_by: profile.uid, entered_at: serverTimestamp() }, { merge: true });
+  mgrQuarterSettings[id] = { id, ...data };
+}
+
+// Every line below is computed from the Incident, Tailgate and Audit
+// tabs -- nothing here is hand-typed, per the owner's own mock.
+function scoreManagerQuarter(mgrKey, qStr) {
+  const mgrName_ = MGR_INFO[mgrKey].name;
+  const setting = mgrQSetting(mgrKey, qStr);
+  const crews = Math.max(1, Number(setting.crew_count) || 1);
+
+  const myCases = cases.filter((c) => c.manager === mgrName_ && inQuarter(c.occurred, qStr));
+  const nonHazard = myCases.filter((c) => !isHazardType(c.type));
+  const hazardOnly = myCases.filter((c) => isHazardType(c.type));
+  const hazardAndNearMiss = myCases.filter((c) => isHazardType(c.type) || c.type === 'Near miss');
+  const myTailgates = tailgates.filter((t) => t.manager === mgrName_ && inQuarter(t.date, qStr));
+  const myAudits = audits.filter((a) => a.manager === mgrName_ && inQuarter(a.date, qStr));
+
+  // ---- Prevention (60) ----
+  const tgRequired = crews * 3 * 2;
+  const tgCredited = myTailgates.filter((t) => {
+    const wk = weekOfMonth(t.date);
+    if (!wk || !t.sign_in_sheet) return false;
+    const month = Number(t.date.slice(5, 7));
+    const sched = TAILGATE_SCHEDULE[month];
+    if (!sched) return false;
+    const expectedTopic = wk === 1 ? sched.week1 : (sched.week3[t.division] || '');
+    return !expectedTopic || t.topic === expectedTopic;
+  }).length;
+  const tgPts = tgRequired > 0 ? Math.round(15 * Math.min(1, tgCredited / tgRequired)) : 15;
+
+  const hazExpected = crews * 3;
+  const hazLogged = hazardAndNearMiss.length;
+  const hazRepPts = hazExpected > 0 ? Math.round(10 * Math.min(1, hazLogged / hazExpected)) : 10;
+
+  const ht = hazardOnly.length;
+  const hf = hazardOnly.filter((c) => c.hazard_fixed_date && daysBetween(c.occurred, c.hazard_fixed_date) <= 14).length;
+  const hazFixPts = ht === 0 ? 10 : Math.round(10 * Math.min(1, hf / ht));
+
+  let followPts;
+  if (nonHazard.length === 0) followPts = 10;
+  else {
+    const perIncident = nonHazard.map((c) => {
+      const closedOrNow = c.closed_at ? new Date(c.closed_at) : new Date();
+      const pkgLate = c.reported ? (closedOrNow - new Date(c.reported)) / 36e5 > 168 : false;
+      if (pkgLate) return 0;
+      return Math.max(0, 10 - (c.late_report ? 5 : 0) - (c.review_late ? 5 : 0));
+    });
+    followPts = Math.round(perIncident.reduce((s, n) => s + n, 0) / perIncident.length);
+  }
+
+  const audPts = Math.round(15 * Math.min(1, myAudits.length / 3));
+
+  const prevRows = [
+    ['Tailgates — 2 / crew / month', `${tgCredited} of ${tgRequired} credited`, tgPts, 15],
+    ['Hazard & near-miss reporting', `${hazLogged} logged · expect ${hazExpected}`, hazRepPts, 10],
+    ['Hazards fixed within 14 days', `${hf} of ${ht} in time`, hazFixPts, 10],
+    ['Incident follow-up (package on time)', nonHazard.length === 0 ? 'no incident this quarter · full' : `${nonHazard.length} incident(s), averaged`, followPts, 10],
+    ['Random field audits', `${myAudits.length} of 3`, audPts, 15],
+  ];
+
+  // ---- After an incident (40) ----
+  let postRows;
+  if (nonHazard.length === 0) {
+    postRows = [
+      ['Fixes closed in 7 days', 'no incident this quarter', 10, 10],
+      ['Crew retrained in 14 days', 'no incident this quarter', 10, 10],
+      ['30-day follow-up', 'no incident this quarter', 10, 10],
+      ['No repeat of a fixed cause', 'no incident this quarter', 5, 5],
+      ['Yearly reporting check', 'on file', 5, 5],
+    ];
+  } else {
+    const n = nonHazard.length;
+    const fixesOk = nonHazard.filter((c) => c.fixes_closed_date && c.reported && daysBetween(c.reported, c.fixes_closed_date) <= 7).length;
+    const retrainOk = nonHazard.filter((c) => c.training_date && c.reported && daysBetween(c.reported, c.training_date) <= 14).length;
+    const followOk = nonHazard.filter((c) => c.follow_done || c.follow_na).length;
+    const noRepeatOk = nonHazard.filter((c) => c.follow_no_repeat || c.follow_na).length;
+    postRows = [
+      ['Fixes closed in 7 days', `${fixesOk} of ${n}`, Math.round(10 * fixesOk / n), 10],
+      ['Crew retrained in 14 days', `${retrainOk} of ${n}`, Math.round(10 * retrainOk / n), 10],
+      ['30-day follow-up', `${followOk} of ${n}`, Math.round(10 * followOk / n), 10],
+      ['No repeat of a fixed cause', `${noRepeatOk} of ${n}`, Math.round(5 * noRepeatOk / n), 5],
+      ['Yearly reporting check', 'on file', 5, 5],
+    ];
+  }
+
+  const prevTotal = prevRows.reduce((s, r) => s + r[2], 0);
+  const postTotal = postRows.reduce((s, r) => s + r[2], 0);
+  const hardStop = !!setting.hard_stop;
+  const score = hardStop ? 0 : prevTotal + postTotal;
+  return { mgrKey, prevRows, postRows, prevTotal, postTotal, score, hardStop, crews };
+}
+
+function scoreBand(score) {
+  if (score >= 90) return { cls: 'ok', text: 'On track · 90+' };
+  if (score >= 80) return { cls: 'mid', text: 'Watch · 80–89' };
+  return { cls: 'bad', text: 'Below · <80' };
+}
+// Branch managers' score only ever feeds Health Score POINTS (× 0.30);
+// payroll turns that into a dollar figure. Only the two dollar-tier
+// managers have an actual bonus amount to show here.
+function bonusSoFar(score, type) {
+  if (type === 'branch') return { text: `${(score * 0.30).toFixed(1)} / 30 pts`, sub: 'Health Score points — payroll sets the $ from this' };
+  const amt = score >= 90 ? 1000 : score >= 80 ? Math.round(score / 89 * 1000) : 0;
+  return { text: `$${amt.toLocaleString()}`, sub: score >= 90 ? 'Full $1,000 tier' : score >= 80 ? 'Partial tier (example proration)' : '$0 tier' };
+}
+
+function availableQuarters() {
+  const qs = new Set(['2027-Q1', '2027-Q2', '2027-Q3', '2027-Q4']);
+  cases.forEach((c) => { const q = quarterOf(c.occurred); if (q) qs.add(q); });
+  return [...qs].sort();
+}
+
+function renderDashboard() {
+  const sel = document.getElementById('dash-quarter');
+  if (!sel.options.length) {
+    sel.innerHTML = availableQuarters().map((q) => `<option value="${q}">${q}</option>`).join('');
+    sel.value = quarterOf(new Date().toISOString().slice(0, 10)) || '2027-Q1';
+  }
+  const qStr = sel.value || availableQuarters()[0];
+
+  const scores = MGR_ORDER.map((k) => scoreManagerQuarter(k, qStr));
+  document.getElementById('dash-rows').innerHTML = scores.map((s) => {
+    const info = MGR_INFO[s.mgrKey];
+    const band = s.hardStop ? { cls: 'bad', text: 'Hard stop · 0' } : scoreBand(s.score);
+    const bonus = bonusSoFar(s.score, info.type);
+    return `<tr>
+      <td><b>${escapeHtml(info.name)}</b></td>
+      <td class="dim">${escapeHtml(info.title)}</td>
+      <td class="mono" style="text-align:right">${s.prevTotal} / 60</td>
+      <td class="mono" style="text-align:right">${s.postTotal} / 40</td>
+      <td class="mono" style="text-align:right"><b>${s.score}</b> / 100</td>
+      <td><span class="pill ${band.cls}">${band.text}</span></td>
+      <td class="mono" style="text-align:right">${bonus.text}<div class="dim" style="font-size:10.5px">${bonus.sub}</div></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('dash-settings-rows').innerHTML = MGR_ORDER.map((k) => {
+    const info = MGR_INFO[k];
+    const setting = mgrQSetting(k, qStr);
+    return `<tr>
+      <td><b>${escapeHtml(info.name)}</b></td>
+      <td><input class="f-in dash-crews" data-mgr="${k}" type="number" min="1" value="${setting.crew_count ?? 1}" style="width:70px"></td>
+      <td><label style="display:flex;align-items:center;gap:8px;font-size:12.5px"><input type="checkbox" class="dash-hardstop" data-mgr="${k}" ${setting.hard_stop ? 'checked' : ''}> Hard stop this quarter</label></td>
+    </tr>`;
+  }).join('');
+  document.querySelectorAll('.dash-crews').forEach((inp) => {
+    inp.addEventListener('change', async () => {
+      await saveMgrQSetting(inp.dataset.mgr, qStr, { crew_count: Math.max(1, Number(inp.value) || 1) });
+      showToast('Saved.');
+      renderDashboard();
+    });
+  });
+  document.querySelectorAll('.dash-hardstop').forEach((cb) => {
+    cb.addEventListener('change', async () => {
+      await saveMgrQSetting(cb.dataset.mgr, qStr, { hard_stop: cb.checked });
+      showToast('Saved.');
+      renderDashboard();
+    });
+  });
+
+  const detailSel = document.getElementById('dash-detail-mgr');
+  const prevDetailVal = detailSel.value;
+  detailSel.innerHTML = MGR_ORDER.map((k) => `<option value="${k}">${escapeHtml(MGR_INFO[k].name)} — ${escapeHtml(MGR_INFO[k].title)}</option>`).join('');
+  detailSel.value = MGR_ORDER.includes(prevDetailVal) ? prevDetailVal : MGR_ORDER[0];
+  renderDashDetail();
+}
+document.getElementById('dash-quarter').addEventListener('change', renderDashboard);
+document.getElementById('dash-detail-mgr').addEventListener('change', renderDashDetail);
+
+function renderDashDetail() {
+  const mgrKey = document.getElementById('dash-detail-mgr').value;
+  const qStr = document.getElementById('dash-quarter').value;
+  if (!mgrKey || !qStr) return;
+  const s = scoreManagerQuarter(mgrKey, qStr);
+  const rowHtml = (r) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 16px;border-top:1px solid var(--line);font-size:12.5px"><div><div>${escapeHtml(r[0])}</div><div class="dim" style="font-size:11px">↳ ${escapeHtml(String(r[1]))}</div></div><div class="mono" style="white-space:nowrap">${r[2]} <span class="dim">/ ${r[3]}</span></div></div>`;
+  document.getElementById('dash-prev-rows').innerHTML = s.prevRows.map(rowHtml).join('');
+  document.getElementById('dash-post-rows').innerHTML = s.postRows.map(rowHtml).join('');
+  document.getElementById('dash-prev-tot').textContent = `${s.prevTotal} / 60`;
+  document.getElementById('dash-post-tot').textContent = `${s.postTotal} / 40`;
+}
+
+// ---- Data tab ----
+// REAL_2026 / REG_2026: the actual 2026 incident register, transcribed
+// from the real safety.html screenshots and independently verified
+// against the uploaded safety-report-2026.csv (type counts matched
+// exactly) and the owner's own $30,041.59 total-cost figure. 2026 is
+// closed history, so it's a fixed dataset here rather than a live
+// collection. Each row is [date, employee, type, recordable, refused,
+// daysOut, division, cost] -- cost is null where the real register
+// showed "Needs cost" rather than an actual $0.
+const REAL_2026 = { 'Injury': 48, 'Company property damage': 13, 'Client property damage': 8, 'Vehicle accident': 10, 'Near miss': 8, 'Property damage': 4 };
+const REAL_2026_TOTAL = Object.values(REAL_2026).reduce((s, n) => s + n, 0);
+const REG_2026 = [
+  ['2026-12-08', 'Gaspar Meza', 'Vehicle accident', false, null, 0, 'Maintenance OC', null],
+  ['2026-11-30', 'Melqui Jonathan Canas', 'Injury', false, 'refused', 0, 'Enhancement', 0],
+  ['2026-11-25', 'Danny Jr Guiterrez', 'Near miss', false, null, 0, 'Maintenance OC', 0],
+  ['2026-11-24', 'Juan Manuel Alejandre', 'Injury', false, 'refused', 0, 'Tree', 0],
+  ['2026-11-21', 'Roberto Carlos Velasco Lopez', 'Injury', true, null, 1, 'Tree', null],
+  ['2026-11-20', 'Carlos Torres Mota', 'Client property damage', false, null, 0, 'Maintenance IE', 600],
+  ['2026-11-17', '', 'Vehicle accident', false, null, 0, 'Maintenance LA', 0],
+  ['2026-11-17', '', 'Vehicle accident', false, null, 0, 'Maintenance LA', 0],
+  ['2026-11-16', 'Roberto Carlos Velasco Lopez', 'Injury', false, 'refused_no_form', 0, 'Tree', 0],
+  ['2026-11-12', 'Gaspar Meza', 'Company property damage', false, null, 0, 'Maintenance OC', 0],
+  ['2026-11-12', 'Miguel Angel Lopez', 'Client property damage', false, null, 0, 'Maintenance IE', 296],
+  ['2026-11-12', 'Rafael Gaytan Paredes', 'Near miss', false, null, 0, 'Tree', 0],
+  ['2026-11-12', 'Luis Espino', 'Near miss', false, null, 0, 'Tree', 0],
+  ['2026-11-11', 'Gustavo Velasco Lopez', 'Vehicle accident', false, null, 0, 'Maintenance LA', 0],
+  ['2026-11-10', 'Juan Carlos Duarte Sanchez', 'Company property damage', false, null, 0, 'Maintenance OC', null],
+  ['2026-10-22', 'Miguel Angel Saldana', 'Company property damage', false, null, 0, 'Maintenance OC', 246.16],
+  ['2026-10-21', 'Francisco Javier Martinez Garcia', 'Client property damage', false, null, 0, 'Tree', 0],
+  ['2026-10-14', 'Oscar Manuel Patino', 'Injury', false, 'refused', 0, 'Tree', 0],
+  ['2026-10-13', 'Juan Manuel Alejandre', 'Company property damage', false, null, 0, 'Tree', 355.56],
+  ['2026-10-13', 'Rafael Gaytan Paredes', 'Injury', true, null, 0, 'Tree', 554.36],
+  ['2026-10-09', 'Samuel E Olivares', 'Near miss', false, null, 0, 'Maintenance OC', 0],
+  ['2026-10-09', 'Alfredo Rosas', 'Injury', false, null, 0, 'Maintenance OC', 0],
+  ['2026-10-07', 'Luis Antonio Maldonado Serrano', 'Injury', false, null, 0, 'Enhancement', 0],
+  ['2026-10-06', 'Jose Alberto Saldana Parra', 'Near miss', false, null, 0, 'Maintenance OC', 0],
+  ['2026-10-01', 'Ernesto Alatorre', 'Injury', false, null, 0, 'Enhancement', 0],
+  ['2026-09-30', 'Arnulfo Mendoza Ballinas', 'Injury', false, 'refused', 0, 'Maintenance LA', 0],
+  ['2026-09-30', 'Daniel Dimas Garcia', 'Injury', false, null, 0, 'Maintenance LA', 0],
+  ['2026-09-29', 'Rene Aguilar Lezama', 'Injury', true, null, 0, 'Maintenance LA', 2907.5],
+  ['2026-09-25', 'Jose David Velasco Lopez', 'Injury', true, null, 0, 'Maintenance LA', null],
+  ['2026-09-24', 'Juan Jose Jaimes-Tlatempa', 'Injury', false, 'refused', 0, 'Maintenance OC', 0],
+  ['2026-09-23', 'Andres Victoria Lopez', 'Injury', false, 'refused', 0, 'Maintenance LA', 0],
+  ['2026-09-17', 'Samuel E Olivares', 'Injury', false, null, 0, 'Maintenance OC', 0],
+  ['2026-09-16', 'Juan Manuel Alejandre', 'Company property damage', false, null, 0, 'Tree', 572.31],
+  ['2026-09-14', 'Roberto Carlos Velasco Lopez', 'Company property damage', false, null, 0, 'Tree', 1054.43],
+  ['2026-09-11', 'Luis Antonio Maldonado Serrano', 'Injury', false, 'refused', 0, 'Enhancement', 0],
+  ['2026-09-09', 'Kim Thrall', 'Company property damage', false, null, 0, 'Client Services', 0],
+  ['2026-09-08', 'Enry Otoniel Hernandez Lopez', 'Injury', false, 'refused', 0, 'Enhancement', 0],
+  ['2026-09-05', 'Melqui Jonathan Canas', 'Injury', false, 'refused', 0, 'Enhancement', 0],
+  ['2026-08-27', 'Jesus Duarte Sanchez', 'Injury', false, 'refused', 0, 'Maintenance OC', 0],
+  ['2026-08-25', 'Oscar Ovidio Hernandez Tacen', 'Injury', true, null, 0, 'Tree', 347.28],
+  ['2026-08-24', 'Sebastian Gomez', 'Injury', false, 'refused', 0, 'Client Services', 0],
+  ['2026-08-21', 'Luis Lezama Carrera', 'Vehicle accident', false, null, 0, 'Tree', 238],
+  ['2026-08-10', 'Sebastian Gomez', 'Vehicle accident', false, null, 0, 'Client Services', 1000],
+  ['2026-07-23', 'Jose David Velasco Lopez', 'Property damage', false, null, 0, 'Maintenance LA', 0],
+  ['2026-07-23', 'Jose Luis Mora', 'Property damage', false, null, 0, 'Maintenance LA', 0],
+  ['2026-07-23', 'Ricardo Carbajal Carbajal Jr', 'Injury', true, null, 38, 'Enhancement', 101],
+  ['2026-07-15', 'Roberto Carlos Velasco Lopez', 'Company property damage', false, null, 0, 'Tree', null],
+  ['2026-07-15', 'Juan Manuel Alejandre', 'Client property damage', false, null, 0, 'Tree', 0],
+  ['2026-07-09', 'Juan Manuel Alejandre', 'Injury', false, 'refused_no_form', 0, 'Tree', 0],
+  ['2026-07-09', 'Casey Silva', 'Near miss', false, null, 0, 'Support Services', 0],
+  ['2026-07-07', '', 'Injury', false, null, 0, 'Maintenance OC', 102.05],
+  ['2026-06-17', 'Enry Otoniel Hernandez Lopez', 'Injury', false, 'refused_no_form', 0, 'Enhancement', 0],
+  ['2026-06-15', 'Rafael Gaytan Paredes', 'Injury', false, 'refused_no_form', 0, 'Tree', 0],
+  ['2026-06-12', 'Agustin Molina Monterrubio', 'Injury', false, 'refused_no_form', 0, 'Maintenance LA', 0],
+  ['2026-06-11', 'Juan Carlos Rodriguez', 'Property damage', false, null, 0, 'Maintenance LA', 3021.2],
+  ['2026-06-03', 'Melqui Jonathan Canas', 'Injury', false, 'refused_no_form', 0, 'Enhancement', 0],
+  ['2026-05-26', 'Juan Carlos Rodriguez', 'Injury', false, 'refused_no_form', 0, 'Maintenance LA', 0],
+  ['2026-05-20', 'Enrique Martines Canseco', 'Injury', false, null, 0, 'Tree', 0],
+  ['2026-05-18', 'Santiago Eusebio Hurtado', 'Injury', false, null, 0, 'Maintenance OC', 867],
+  ['2026-05-15', 'Juan Manuel Alejandre', 'Company property damage', false, null, 0, 'Tree', 0],
+  ['2026-05-15', 'Luis Lezama Carrera', 'Injury', false, 'refused_no_form', 0, 'Tree', 0],
+  ['2026-05-14', 'Juan Carlos Rodriguez', 'Company property damage', false, null, 0, 'Maintenance LA', 0],
+  ['2026-05-12', 'Two Tenant Vehicles', 'Client property damage', false, null, 0, '', 450],
+  ['2026-05-11', 'Alfredo Rosas', 'Vehicle accident', false, null, 0, 'Maintenance OC', 1035],
+  ['2026-05-11', 'Wilmer Gregorio', 'Injury', false, 'refused_no_form', 0, '', 0],
+  ['2026-05-08', 'Melqui Jonathan Canas', 'Injury', false, null, 0, 'Enhancement', 5890],
+  ['2026-05-05', 'Edguin Garcia Ayala', 'Injury', false, 'refused_no_form', 0, 'Maintenance OC', 0],
+  ['2026-05-05', 'Jose Contreras Gonzalez', 'Injury', false, null, 0, 'Maintenance LA', 1358.24],
+  ['2026-05-01', 'Cesar Alvarez Cortes', 'Injury', false, 'refused_no_form', 0, 'Maintenance LA', 0],
+  ['2026-04-30', 'Samuel E Olivares', 'Injury', false, null, 0, 'Maintenance OC', 985],
+  ['2026-04-30', 'Agustin Molina Monterrubio', 'Near miss', false, null, 0, 'Maintenance LA', 0],
+  ['2026-04-16', 'Rene Aguilar Lezama', 'Near miss', false, null, 0, 'Maintenance LA', 0],
+  ['2026-04-15', 'Vicencio Feliciano Garcia', 'Client property damage', false, null, 0, 'Enhancement', 1000],
+  ['2026-04-14', 'Melqui Jonathan Canas', 'Injury', false, 'refused_no_form', 0, 'Enhancement', 0],
+  ['2026-04-09', 'Agustin Molina Monterrubio', 'Injury', false, 'refused_no_form', 0, 'Maintenance LA', 0],
+  ['2026-04-06', 'Juan Jose Jaimes-Tlatempa', 'Injury', false, null, 0, 'Maintenance OC', 35],
+  ['2026-04-06', 'Oscar Ovidio Hernandez Tacen', 'Injury', false, 'refused_no_form', 0, 'Tree', 0],
+  ['2026-03-26', 'Luis Espino', 'Vehicle accident', false, null, 0, 'Tree', 0],
+  ['2026-03-20', 'Salomon Sandoval', 'Property damage', false, null, 0, 'Maintenance LA', 700],
+  ['2026-03-20', 'Sebastian Gomez', 'Vehicle accident', false, null, 0, 'Client Services', 1000],
+  ['2026-03-03', 'Vicencio Feliciano Garcia', 'Injury', false, null, 0, 'Enhancement', 1400.5],
+  ['2026-03-02', 'Ezequiel Cruz', 'Company property damage', false, null, 0, 'Maintenance IE', 750],
+  ['2026-02-24', 'Wilmer Gregorio', 'Injury', true, null, 0, '', 2425],
+  ['2026-02-23', 'Juan Carlos Rodriguez', 'Injury', false, null, 0, 'Maintenance LA', 0],
+  ['2026-02-23', 'Amado Del Cid Lopez', 'Vehicle accident', false, null, 0, 'Maintenance LA', 0],
+  ['2026-02-23', 'Enry Otoniel Hernandez Lopez', 'Injury', false, null, 0, 'Enhancement', 750],
+  ['2026-02-13', 'Francisco Javier Martinez Garcia', 'Client property damage', false, null, 0, 'Tree', 0],
+  ['2026-01-28', 'Francisco Javier Martinez Garcia', 'Client property damage', false, null, 0, 'Tree', 0],
+  ['2026-01-23', 'Edgar Avila Pec', 'Injury', false, null, 0, '', 0],
+  ['2026-01-22', 'Ernesto Alatorre', 'Company property damage', false, null, 0, 'Enhancement', 0],
+  ['2026-01-13', 'Francisco Javier Martinez Garcia', 'Company property damage', false, null, 0, 'Tree', 0],
+];
+const DIV_TO_MGR = { 'Maintenance OC': 'OC', 'Maintenance LA': 'LA', 'Maintenance IE': 'IE', 'Tree': 'Trees', 'Enhancement': 'Enhancements' };
+const REFUSED_LABEL_26 = { refused: 'Refused', refused_no_form: 'Refused — no form on file' };
+
+function setKpiTiles(elId, tiles) {
+  const el = document.getElementById(elId);
+  el.style.gridTemplateColumns = `repeat(${tiles.length}, 1fr)`;
+  el.innerHTML = tiles.map(([label, value, cls]) => `<div class="attn-tile"><div class="v${cls ? ' ' + cls : ''}" ${cls === 'bad' ? 'style="color:var(--alertTx)"' : (cls === 'ok' ? 'style="color:var(--accentTx)"' : '')}>${escapeHtml(String(value))}</div><div class="k">${escapeHtml(label)}</div></div>`).join('');
+}
+
+function toggleCollapse(wrapId, btnId) {
+  const wrap = document.getElementById(wrapId), btn = document.getElementById(btnId);
+  wrap.hidden = !wrap.hidden;
+  btn.textContent = wrap.hidden ? 'Show' : 'Hide';
+}
+document.getElementById('data-reg27-toggle').addEventListener('click', () => toggleCollapse('data-reg27-wrap', 'data-reg27-toggle'));
+document.getElementById('data-reg26-toggle').addEventListener('click', () => toggleCollapse('data-reg26-wrap', 'data-reg26-toggle'));
+
+function renderData2026() {
+  const known = REG_2026.filter((r) => r[7] != null);
+  const pending = REG_2026.length - known.length;
+  const cost26 = known.reduce((s, r) => s + r[7], 0);
+  document.getElementById('data-cost-summary-26').textContent = `${REG_2026.length} incidents · ${pending} still need a cost entered`;
+  const costByType26 = {};
+  known.forEach((r) => { costByType26[r[2]] = (costByType26[r[2]] || 0) + r[7]; });
+  const costTypeOrder26 = ['Injury', 'Company property damage', 'Client property damage', 'Vehicle accident', 'Near miss', 'Property damage'];
+  setKpiTiles('data-cost-tiles-26', [
+    ['Total incidents', REG_2026.length, null],
+    ['Total cost (on file)', '$' + Math.round(cost26).toLocaleString(), 'ok'],
+    ...costTypeOrder26.map((t) => [t, '$' + Math.round(costByType26[t] || 0).toLocaleString(), null]),
+  ]);
+
+  const byMgr26 = {};
+  REG_2026.forEach((r) => {
+    const key = DIV_TO_MGR[r[6]];
+    if (!key) return;
+    byMgr26[key] = byMgr26[key] || { n: 0, cost: 0 };
+    byMgr26[key].n++;
+    byMgr26[key].cost += (r[7] || 0);
+  });
+  const ranked26 = MGR_ORDER.map((k) => ({ key: k, ...MGR_INFO[k], ...(byMgr26[k] || { n: 0, cost: 0 }) })).sort((a, b) => b.n - a.n || b.cost - a.cost);
+  const worstN26 = ranked26[0]?.n || 0;
+  document.getElementById('data-rank26-rows').innerHTML = ranked26.map((m, i) => {
+    const note = m.n === worstN26 && worstN26 > 0 ? 'Most incidents in 2026 — worth a closer look'
+      : i === ranked26.length - 1 ? 'Fewest incidents in 2026' : '';
+    return `<tr><td class="mono">${i + 1}</td><td><b>${escapeHtml(m.name)}</b><div class="dim" style="font-size:11px">${escapeHtml(m.title)}</div></td><td class="mono" style="text-align:right">${m.n}</td><td class="mono" style="text-align:right">$${Math.round(m.cost).toLocaleString()}</td><td class="dim">${note}</td></tr>`;
+  }).join('');
+
+  const typeCounts26 = {};
+  REG_2026.forEach((r) => { typeCounts26[r[2]] = (typeCounts26[r[2]] || 0) + 1; });
+  const typePairs26 = Object.entries(typeCounts26).sort((a, b) => b[1] - a[1]);
+  const maxT26 = typePairs26[0]?.[1] || 1;
+  document.getElementById('data-issues26-body').innerHTML = typePairs26.map(([t, n]) => `
+    <div class="issuebar"><div>${escapeHtml(t)}</div><div class="trk"><i style="width:${n / maxT26 * 100}%"></i></div><div class="mono" style="text-align:right">${n}</div></div>
+  `).join('');
+
+  const byEmp26 = {};
+  REG_2026.forEach((r) => { const name = r[1]; if (!name) return; byEmp26[name] = byEmp26[name] || []; byEmp26[name].push(r[2]); });
+  const repeats26 = Object.entries(byEmp26).filter(([, types]) => types.length >= 2).sort((a, b) => b[1].length - a[1].length);
+  document.getElementById('data-repeat26-rows').innerHTML = repeats26.length
+    ? repeats26.map(([name, types]) => `<tr><td>${escapeHtml(name)}</td><td class="mono" style="text-align:right">${types.length}</td><td class="dim">${escapeHtml(types.join(', '))}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="dim">No repeat employees found.</td></tr>';
+
+  document.getElementById('data-reg26-summary').textContent = `${REG_2026.length} incidents · $${Math.round(cost26).toLocaleString()} on file (${pending} pending a cost)`;
+  document.getElementById('data-reg26-rows').innerHTML = REG_2026.map((r) => {
+    const [date, emp, type, rec, ref, , div, cost] = r;
+    const costTxt = cost == null ? '<span class="pill mid">Needs cost</span>' : (cost === 0 ? (ref ? 'No cost — refused' : 'No cost') : '$' + cost.toLocaleString());
+    return `<tr><td class="mono">${fmtDateOnly(date)}</td><td>${escapeHtml(emp || '—')}</td><td>${escapeHtml(type)}</td><td>${rec ? '<span class="pill ok">Recordable</span>' : '<span class="dim">Not recordable</span>'}</td><td>${ref ? REFUSED_LABEL_26[ref] : '—'}</td><td class="dim">${escapeHtml(div || '—')}</td><td class="mono" style="text-align:right">${costTxt}</td></tr>`;
+  }).join('');
+}
+
+function renderData2027() {
+  const nonHazard27 = cases.filter((c) => !isHazardType(c.type) && c.occurred && c.occurred.slice(0, 4) === '2027');
+  const total27 = nonHazard27.length;
+  const known27 = nonHazard27.filter((c) => c.cost != null);
+  const cost27 = known27.reduce((s, c) => s + c.cost, 0);
+  const pending27 = total27 - known27.length;
+  document.getElementById('data-cost-summary-27').textContent = total27 ? `${total27} incidents · ${pending27} still need a cost entered` : 'No 2027 incidents logged yet';
+
+  const costByType27 = {};
+  nonHazard27.forEach((c) => { costByType27[c.type] = (costByType27[c.type] || 0) + (c.cost || 0); });
+  const costTypeOrder27 = ['Injury', 'Company property damage', 'Client property damage', 'Vehicle accident', 'Near miss'];
+  setKpiTiles('data-cost-tiles-27', [
+    ['Total incidents', total27, null],
+    ['Total cost (on file)', '$' + Math.round(cost27).toLocaleString(), 'ok'],
+    ...costTypeOrder27.map((t) => [t, '$' + Math.round(costByType27[t] || 0).toLocaleString(), null]),
+  ]);
+
+  // YoY — annualize from however many distinct 2027 months are on file.
+  const months27 = new Set(nonHazard27.map((c) => c.occurred.slice(0, 7)));
+  const monthCount = Math.max(1, months27.size);
+  if (total27 === 0) {
+    document.getElementById('data-yoy-tiles').innerHTML = '<div class="attn-tile" style="grid-column:1/-1"><div class="k">No 2027 incidents logged yet — nothing to compare against 2026.</div></div>';
+    document.getElementById('data-yoy-rows').innerHTML = '';
+  } else {
+    const annualized27 = Math.round(total27 / monthCount * 12);
+    const pctTotal = REAL_2026_TOTAL === 0 ? (annualized27 > 0 ? 100 : 0) : Math.round((annualized27 - REAL_2026_TOTAL) / REAL_2026_TOTAL * 100);
+    const cost26 = REG_2026.reduce((s, r) => s + (r[7] || 0), 0);
+    const annCost27 = Math.round(cost27 / monthCount * 12);
+    const pctCost = cost26 === 0 ? (annCost27 > 0 ? 100 : 0) : Math.round((annCost27 - cost26) / cost26 * 100);
+    setKpiTiles('data-yoy-tiles', [
+      ['2026 total (actual)', REAL_2026_TOTAL, null],
+      ['2027 so far (actual)', total27, null],
+      ['2027 annualized', annualized27, pctTotal <= 0 ? 'ok' : 'bad'],
+      ['Change vs 2026', (pctTotal > 0 ? '+' : '') + pctTotal + '%', pctTotal <= 0 ? 'ok' : 'bad'],
+      ['2026 cost (actual)', '$' + Math.round(cost26).toLocaleString(), null],
+      ['2027 cost (annualized)', '$' + annCost27.toLocaleString(), pctCost <= 0 ? 'ok' : 'bad'],
+    ]);
+
+    const types27 = {};
+    nonHazard27.forEach((c) => { types27[c.type] = (types27[c.type] || 0) + 1; });
+    const typeMap = ['Injury', 'Company property damage', 'Client property damage', 'Vehicle accident', 'Near miss'];
+    document.getElementById('data-yoy-rows').innerHTML = typeMap.map((t) => {
+      const a26 = REAL_2026[t] || 0, count27 = types27[t] || 0, ann27 = Math.round(count27 / monthCount * 12);
+      const pct = a26 === 0 ? (ann27 > 0 ? 100 : 0) : Math.round((ann27 - a26) / a26 * 100);
+      const cls = pct <= 0 ? 'ok' : 'bad';
+      return `<tr><td>${t}</td><td class="mono" style="text-align:right">${a26}</td><td class="mono" style="text-align:right">${ann27}</td><td class="mono" style="text-align:right"><span class="pill ${cls}">${pct > 0 ? '+' : ''}${pct}%</span></td></tr>`;
+    }).join('') + `<tr><td class="dim">Property damage (uncategorized)</td><td class="mono dim" style="text-align:right">${REAL_2026['Property damage']}</td><td class="mono dim" style="text-align:right">—</td><td class="dim" style="text-align:right">No 2027 equivalent</td></tr>`;
+  }
+
+  const byMgr27 = {};
+  nonHazard27.forEach((c) => { if (!c.manager) return; byMgr27[c.manager] = byMgr27[c.manager] || { n: 0, cost: 0 }; byMgr27[c.manager].n++; byMgr27[c.manager].cost += (c.cost || 0); });
+  const ranked27 = MGR_ORDER.map((k) => ({ key: k, ...MGR_INFO[k], ...(byMgr27[MGR_INFO[k].name] || { n: 0, cost: 0 }) })).sort((a, b) => b.n - a.n || b.cost - a.cost);
+  const worstN27 = ranked27[0]?.n || 0;
+  document.getElementById('data-rank27-rows').innerHTML = ranked27.map((m, i) => {
+    const note = m.n === 0 ? 'No incidents this year'
+      : m.n === worstN27 && worstN27 >= 4 ? 'Highest incident count — worth a conversation'
+      : i === ranked27.length - 1 ? 'Lowest incident count' : '';
+    return `<tr><td class="mono">${i + 1}</td><td><b>${escapeHtml(m.name)}</b><div class="dim" style="font-size:11px">${escapeHtml(m.title)}</div></td><td class="mono" style="text-align:right">${m.n}</td><td class="mono" style="text-align:right">$${Math.round(m.cost).toLocaleString()}</td><td class="dim">${note}</td></tr>`;
+  }).join('');
+
+  const causes27 = {};
+  nonHazard27.forEach((c) => { const key = c.root_cause || `(not yet reviewed — ${c.type})`; causes27[key] = (causes27[key] || 0) + 1; });
+  const causePairs27 = Object.entries(causes27).sort((a, b) => b[1] - a[1]);
+  const maxC27 = causePairs27[0]?.[1] || 1;
+  document.getElementById('data-issues27-body').innerHTML = causePairs27.length ? causePairs27.map(([c, n]) => `
+    <div class="issuebar"><div>${escapeHtml(c)}</div><div class="trk"><i style="width:${n / maxC27 * 100}%"></i></div><div class="mono" style="text-align:right">${n}</div></div>
+  `).join('') : '<div class="dim" style="padding:10px 16px;font-size:12.5px">No 2027 incidents logged yet.</div>';
+
+  const byEmp27 = {};
+  nonHazard27.forEach((c) => { if (!c.emp_name) return; byEmp27[c.emp_name] = byEmp27[c.emp_name] || []; byEmp27[c.emp_name].push(c.type); });
+  const repeats27 = Object.entries(byEmp27).filter(([, types]) => types.length >= 2).sort((a, b) => b[1].length - a[1].length);
+  document.getElementById('data-repeat27-rows').innerHTML = repeats27.length
+    ? repeats27.map(([name, types]) => `<tr><td>${escapeHtml(name)}</td><td class="mono" style="text-align:right">${types.length}</td><td class="dim">${escapeHtml(types.join(', '))}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="dim">No employee appears in more than one 2027 incident yet.</td></tr>';
+
+  document.getElementById('data-reg27-summary').textContent = total27 ? `${total27} incidents · $${Math.round(cost27).toLocaleString()} total` : 'No 2027 incidents logged yet';
+  document.getElementById('data-reg27-rows').innerHTML = nonHazard27.map((c) => `
+    <tr><td class="mono">${fmtDateOnly((c.occurred || '').slice(0, 10))}</td><td>${escapeHtml(c.type || '')}</td><td>${escapeHtml(mgrName(c.manager))}</td><td>${escapeHtml(c.emp_name || '—')}</td><td class="dim">${escapeHtml(c.root_cause || '—')}</td><td class="mono" style="text-align:right">${c.cost != null ? '$' + Number(c.cost).toLocaleString() : '—'}</td></tr>
+  `).join('');
+}
+
+function renderData() {
+  renderData2026();
+  renderData2027();
+}
+
 await loadManagers();
 await loadCases();
 await loadTailgates();
 await loadStaff();
 await loadAudits();
+await loadMgrQuarterSettings();
 </script>
 </body>
 </html>
