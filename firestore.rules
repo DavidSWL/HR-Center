@@ -454,6 +454,15 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Field audits for the same Safety 2027 program -- kept separate from
+    // field_audits for the same reason as the cases and tailgates above.
+    match /safety2027_audits/{auditId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if false;
+    }
+
     // ---- foreman training ---------------------------------------------
     // David runs these live (call or in person) and checks off who
     // attended — foremen never log in themselves. Topics are reusable

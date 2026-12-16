@@ -50,6 +50,7 @@
       <div class="tabs no-print" id="top-tabs">
         <div class="tab active" data-tab="incidents">Incident workflow</div>
         <div class="tab" data-tab="tailgates">Tailgates</div>
+        <div class="tab" data-tab="hazardsaudits">Hazards &amp; Audits</div>
       </div>
 
       <div id="tab-incidents">
@@ -82,7 +83,15 @@
           </div>
         </div>
 
-        <div class="card" style="margin-bottom:16px">
+        <div class="card" id="hazard-fixed-card" style="margin-bottom:16px" hidden>
+          <div class="card-h"><h3>2 &middot; Fixed</h3><span id="dh-pill"></span></div>
+          <div class="card-body">
+            <div class="frow" id="hazard-fixed-summary"></div>
+            <button class="gh" type="button" id="edit-hazard-fixed-btn">Record the fix</button>
+          </div>
+        </div>
+
+        <div class="card" id="review-card" style="margin-bottom:16px">
           <div class="card-h"><h3>2 &middot; HR + Manager review</h3><span id="d2-pill"></span></div>
           <div class="card-body">
             <div class="frow" id="review-summary"></div>
@@ -90,7 +99,7 @@
           </div>
         </div>
 
-        <div class="card" style="margin-bottom:16px">
+        <div class="card" id="vp-card" style="margin-bottom:16px">
           <div class="card-h"><h3>3 &middot; VP of Operations response</h3><span class="pill" id="vp-badge">Awaiting response</span></div>
           <div class="card-body">
             <p class="dim" style="font-size:12.5px;margin:0 0 10px">Download the PDF above and send it to the VP of Operations. When she sends her filled copy back, upload it here — her typed answers come in automatically.</p>
@@ -103,7 +112,7 @@
           </div>
         </div>
 
-        <div class="card" style="margin-bottom:16px">
+        <div class="card" id="training-card" style="margin-bottom:16px">
           <div class="card-h"><h3>4 &middot; Retraining</h3><span id="d4-pill"></span></div>
           <div class="card-body">
             <div class="frow" id="training-summary"></div>
@@ -119,7 +128,7 @@
           </div>
         </div>
 
-        <div class="card" style="margin-bottom:16px">
+        <div class="card" id="follow-card" style="margin-bottom:16px">
           <div class="card-h"><h3>5 &middot; 30-day follow-up</h3><span></span></div>
           <div class="card-body">
             <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:8px"><input type="checkbox" id="follow-na"> Not applicable — no follow-up needed this time</label>
@@ -203,6 +212,138 @@
         </div>
       </div>
 
+      <div id="tab-hazardsaudits" class="no-print" hidden>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Hazard reports</h3><span>Logged from the Incident workflow tab, type "Hazard"</span></div>
+          <table>
+            <thead><tr><th>Date</th><th>Observed</th><th>Division</th><th>Manager</th><th>Status</th></tr></thead>
+            <tbody id="hz-rows"></tbody>
+          </table>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Log a field audit</h3><span>Random Field Audit Sheet — 2027</span></div>
+          <div class="card-body">
+            <form id="audit-form">
+              <div class="frow">
+                <div class="field">
+                  <label class="f-lab" for="au-date">Date</label>
+                  <input class="f-in" id="au-date" type="date" required>
+                </div>
+                <div class="field">
+                  <label class="f-lab" for="au-time">Time</label>
+                  <input class="f-in" id="au-time" type="time">
+                </div>
+                <div class="field">
+                  <label class="f-lab" for="au-auditor">Auditor</label>
+                  <select class="f-in" id="au-auditor" required><option value="">Select…</option></select>
+                </div>
+              </div>
+              <div class="frow">
+                <div class="field">
+                  <label class="f-lab" for="au-branch">Branch</label>
+                  <select class="f-in" id="au-branch" required>
+                    <option value="">Select…</option>
+                    <option value="OC">OC</option>
+                    <option value="LA">LA</option>
+                    <option value="IE">IE</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="f-lab" for="au-department">Department</label>
+                  <select class="f-in" id="au-department" required>
+                    <option value="">Select…</option>
+                    <option value="Maintenance">Maintenance</option>
+                    <option value="Trees">Trees</option>
+                    <option value="Enhancements">Enhancements</option>
+                    <option value="Mechanics">Mechanics</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="f-lab" for="au-manager">Manager this crew reports to</label>
+                  <select class="f-in" id="au-manager" required><option value="">Select…</option></select>
+                  <span class="dim" style="font-size:11px">Needed for this to count toward that manager's field-audit score, below.</span>
+                </div>
+              </div>
+              <div class="frow">
+                <div class="field">
+                  <label class="f-lab" for="au-foreman">Foreman / crew</label>
+                  <input class="f-in" id="au-foreman">
+                </div>
+                <div class="field">
+                  <label class="f-lab" for="au-jobsite">Job site / address</label>
+                  <input class="f-in" id="au-jobsite">
+                </div>
+              </div>
+
+              <div id="au-checklist-sections"></div>
+
+              <div class="card" style="margin:16px 0;background:var(--bg)">
+                <div class="card-h"><h3>Immediate danger</h3><span></span></div>
+                <div class="card-body">
+                  <div class="field">
+                    <label class="f-lab" for="au-stopped">Was work stopped for an imminent hazard?</label>
+                    <select class="f-in" id="au-stopped">
+                      <option value="no">No</option>
+                      <option value="yes">Yes</option>
+                    </select>
+                  </div>
+                  <div class="field" id="au-stopped-detail-field" hidden>
+                    <label class="f-lab" for="au-stopped-detail">Describe it and who was notified</label>
+                    <textarea class="f-in" id="au-stopped-detail" rows="2"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card" style="margin-bottom:16px;background:var(--bg)">
+                <div class="card-h"><h3>Findings and corrective actions</h3><span>A finding with no owner and due date won't create a follow-up task</span></div>
+                <div class="card-body">
+                  <div id="au-finding-rows"></div>
+                  <button type="button" class="gh" id="au-add-finding-btn">+ Add finding</button>
+                </div>
+              </div>
+
+              <div class="frow">
+                <div class="field">
+                  <label class="f-lab" for="au-result">Overall result</label>
+                  <select class="f-in" id="au-result">
+                    <option value="meets">Meets expectations</option>
+                    <option value="needs_improvement">Needs improvement</option>
+                    <option value="followup_required">Follow-up audit required</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="f-lab">Checklist pass rate</label>
+                  <div class="f-in" id="au-live-score" style="background:var(--bg);font-family:var(--mono)">—</div>
+                </div>
+              </div>
+
+              <button type="submit" class="gh solid">Log audit</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h">
+            <h3>Field audit score by manager — 2027</h3>
+            <span>Share of checklist items passed across all of a manager's audits this year</span>
+          </div>
+          <table>
+            <thead><tr><th>Manager</th><th style="text-align:right">Audits</th><th style="text-align:right">Items checked</th><th style="text-align:right">Pass rate</th><th style="text-align:right">Points (of 15)</th></tr></thead>
+            <tbody id="au-score-rows"></tbody>
+          </table>
+          <div class="legend">90%+ earns full points, 80–89% most, 70–79% about half, under 70% none — the same scale already used for Field audits.</div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h3>2027 audit log</h3><span id="au-log-summary">—</span></div>
+          <table>
+            <thead><tr><th>Date</th><th>Branch</th><th>Department</th><th>Manager</th><th>Auditor</th><th>Pass rate</th><th>Result</th><th>Findings</th></tr></thead>
+            <tbody id="au-rows"></tbody>
+          </table>
+        </div>
+      </div>
+
     </section>
   </div>
 </div>
@@ -217,24 +358,24 @@
     <div class="modal-body">
       <div class="frow">
         <div class="field"><label class="f-lab">Incident type</label>
-          <select class="f-in" id="in-type"><option>Injury</option><option>Vehicle accident</option><option>Company property damage</option><option>Client property damage</option><option>Near miss</option></select>
+          <select class="f-in" id="in-type"><option>Injury</option><option>Vehicle accident</option><option>Company property damage</option><option>Client property damage</option><option>Near miss</option><option>Hazard</option></select>
         </div>
         <div class="field"><label class="f-lab">Manager this crew reports to</label>
           <select class="f-in" id="in-manager"><option value="">Select…</option></select>
         </div>
       </div>
-      <div class="frow">
+      <div class="frow" id="in-employee-row">
         <div class="field"><label class="f-lab">Employee</label><input class="f-in" id="in-employee"></div>
         <div class="field"><label class="f-lab">EE ID</label><input class="f-in" id="in-eeid"></div>
       </div>
-      <div class="field"><label class="f-lab">Nature / body part</label><input class="f-in" id="in-nature"></div>
+      <div class="field"><label class="f-lab" id="in-nature-label">Nature / body part</label><input class="f-in" id="in-nature"></div>
       <div class="frow">
-        <div class="field"><label class="f-lab">Date &amp; time occurred</label><input class="f-in" id="in-occurred" type="datetime-local"></div>
+        <div class="field"><label class="f-lab" id="in-occurred-label">Date &amp; time occurred</label><input class="f-in" id="in-occurred" type="datetime-local"></div>
         <div class="field"><label class="f-lab">Date &amp; time reported to HR</label><input class="f-in" id="in-reported" type="datetime-local"></div>
       </div>
-      <div class="field"><label class="f-lab">What happened — in the employee's own words</label><textarea class="f-in" id="in-description" rows="3"></textarea></div>
+      <div class="field"><label class="f-lab" id="in-description-label">What happened — in the employee's own words</label><textarea class="f-in" id="in-description" rows="3"></textarea></div>
       <div class="field"><label class="f-lab">Cost — your tracking, not part of the scorecard</label><input class="f-in" id="in-cost" type="number" min="0" step="0.01"></div>
-      <div class="field"><label class="f-lab">Medical treatment</label>
+      <div class="field" id="in-treatment-field"><label class="f-lab">Medical treatment</label>
         <select class="f-in" id="in-treatment">
           <option value="treated">Treated on site</option>
           <option value="clinic">Sent to clinic / ER</option>
@@ -267,6 +408,21 @@
     <div class="modal-actions">
       <button class="gh" type="button" id="review-cancel">Cancel</button>
       <button class="gh solid" type="button" id="review-save">Save &amp; close</button>
+    </div>
+  </div>
+</div>
+
+<!-- HAZARD FIXED MODAL -->
+<div class="modal-overlay no-print" id="hazard-fixed-overlay" hidden>
+  <div class="modal" style="width:560px">
+    <div class="modal-h"><h3>Record the fix</h3><button class="modal-close" type="button" id="hazard-fixed-close">&times;</button></div>
+    <div class="modal-body">
+      <div class="field"><label class="f-lab">Date fixed</label><input class="f-in" id="hz-fixed-date" type="date"></div>
+      <div class="field"><label class="f-lab">Notes</label><textarea class="f-in" id="hz-fixed-notes" rows="4"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="gh" type="button" id="hazard-fixed-cancel">Cancel</button>
+      <button class="gh solid" type="button" id="hazard-fixed-save">Save &amp; close</button>
     </div>
   </div>
 </div>
@@ -321,7 +477,7 @@ import { initShell, showToast } from './app.js';
 import { db } from './firebaseconfig.js';
 import { LOGO_DATA_URL } from './letterhead-assets.js';
 import {
-  collection, doc, getDoc, getDocs, setDoc, addDoc, serverTimestamp,
+  collection, doc, getDoc, getDocs, setDoc, addDoc, writeBatch, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 function escapeHtml(str) {
@@ -358,6 +514,7 @@ async function loadManagers() {
   document.getElementById('in-manager').innerHTML = '<option value="">Select…</option>' + opts;
   document.getElementById('filter-mgr').innerHTML = '<option value="">All managers</option>' + opts;
   document.getElementById('tg-manager').innerHTML = '<option value="">Not specified</option>' + opts;
+  document.getElementById('au-manager').innerHTML = '<option value="">Select…</option>' + opts;
 
   const divisions = [...new Set(employees.map((e) => e.division).filter(Boolean))].sort();
   document.getElementById('tg-division').innerHTML = '<option value="">All</option>' + divisions.map((d) => `<option>${escapeHtml(d)}</option>`).join('');
@@ -372,9 +529,27 @@ async function loadCases() {
   const snap = await getDocs(collection(db, 'safety2027_cases'));
   cases = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.occurred || '').localeCompare(a.occurred || ''));
   renderCaseList();
+  renderHazardRows();
 }
+
+function renderHazardRows() {
+  const tbody = document.getElementById('hz-rows');
+  if (!tbody) return;
+  const rows = cases.filter((c) => isHazardType(c.type));
+  tbody.innerHTML = rows.length ? rows.map((c) => `
+    <tr style="cursor:pointer" onclick="window.__openCase('${c.id}')">
+      <td class="mono">${fmtDT(c.occurred)}</td>
+      <td>${escapeHtml(c.nature || c.description || '')}</td>
+      <td class="mono dim">${escapeHtml(employeeDivision(c))}</td>
+      <td class="dim">${escapeHtml(mgrName(c.manager))}</td>
+      <td><span class="pill ${c.closed_at ? 'ok' : (c.hazard_fixed_date ? 'ok' : 'mid')}">${caseStage(c)}</span></td>
+    </tr>
+  `).join('') : '<tr><td colspan="5" class="dim">No hazard reports logged yet.</td></tr>';
+}
+function employeeDivision(c) { return managerDivisionByName[c.manager] || '—'; }
 function caseStage(c) {
   if (c.closed_at) return 'Closed';
+  if (isHazardType(c.type)) return c.hazard_fixed_date ? 'Fixed' : 'Report';
   if (!c.review_completed_at && !c.root_cause) return 'Report';
   if (!c.vp_uploaded) return 'Awaiting VP';
   if (!c.training_date) return 'Retraining';
@@ -421,6 +596,19 @@ document.getElementById('in-treatment').addEventListener('change', (e) => {
   document.getElementById('in-refusal-note').hidden = e.target.value !== 'refused';
 });
 
+// A hazard observation has no victim and no medical treatment to record
+// -- it's something noticed before anything happened, not an incident.
+function isHazardType(type) { return type === 'Hazard'; }
+function updateIntakeFieldsForType() {
+  const hazard = isHazardType(document.getElementById('in-type').value);
+  document.getElementById('in-treatment-field').hidden = hazard;
+  document.getElementById('in-refusal-note').hidden = hazard || document.getElementById('in-treatment').value !== 'refused';
+  document.getElementById('in-nature-label').textContent = hazard ? 'Hazard observed' : 'Nature / body part';
+  document.getElementById('in-occurred-label').textContent = hazard ? 'Date & time noticed' : 'Date & time occurred';
+  document.getElementById('in-description-label').textContent = hazard ? 'Description of the hazard' : "What happened — in the employee's own words";
+}
+document.getElementById('in-type').addEventListener('change', updateIntakeFieldsForType);
+
 function openIntakeModal(fresh) {
   const c = fresh ? {} : currentCase || {};
   document.getElementById('in-type').value = c.type || 'Injury';
@@ -433,7 +621,7 @@ function openIntakeModal(fresh) {
   document.getElementById('in-description').value = c.description || '';
   document.getElementById('in-cost').value = c.cost != null ? c.cost : '';
   document.getElementById('in-treatment').value = c.treatment || 'treated';
-  document.getElementById('in-refusal-note').hidden = (c.treatment || 'treated') !== 'refused';
+  updateIntakeFieldsForType();
   document.getElementById('intake-overlay').hidden = false;
 }
 function closeIntakeModal() { document.getElementById('intake-overlay').hidden = true; }
@@ -445,8 +633,10 @@ document.getElementById('intake-save').addEventListener('click', async () => {
   if (occurred && reported) lateReport = (new Date(reported) - new Date(occurred)) / 36e5 > 24;
   const mgrKey = document.getElementById('in-manager').value;
   if (!mgrKey) { showToast('Select a manager.', 'error'); return; }
+  const type = document.getElementById('in-type').value;
+  const hazard = isHazardType(type);
   const data = {
-    type: document.getElementById('in-type').value,
+    type,
     manager: mgrKey,
     emp_name: document.getElementById('in-employee').value.trim(),
     ee_id: document.getElementById('in-eeid').value.trim(),
@@ -454,7 +644,7 @@ document.getElementById('intake-save').addEventListener('click', async () => {
     occurred, reported, late_report: lateReport,
     description: document.getElementById('in-description').value.trim(),
     cost: document.getElementById('in-cost').value ? Number(document.getElementById('in-cost').value) : null,
-    treatment: document.getElementById('in-treatment').value,
+    treatment: hazard ? null : document.getElementById('in-treatment').value,
   };
   try {
     if (currentCase && currentCase.id) {
@@ -474,6 +664,33 @@ document.getElementById('intake-save').addEventListener('click', async () => {
     closeIntakeModal();
     renderCaseView();
     showToast('Report saved.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save — ' + err.message, 'error');
+  }
+});
+
+// ---- stage 2 (hazard only): fixed ----
+document.getElementById('edit-hazard-fixed-btn').addEventListener('click', () => {
+  const c = currentCase || {};
+  document.getElementById('hz-fixed-date').value = c.hazard_fixed_date || '';
+  document.getElementById('hz-fixed-notes').value = c.hazard_fixed_notes || '';
+  document.getElementById('hazard-fixed-overlay').hidden = false;
+});
+document.getElementById('hazard-fixed-close').addEventListener('click', () => { document.getElementById('hazard-fixed-overlay').hidden = true; });
+document.getElementById('hazard-fixed-cancel').addEventListener('click', () => { document.getElementById('hazard-fixed-overlay').hidden = true; });
+document.getElementById('hazard-fixed-save').addEventListener('click', async () => {
+  if (!currentCase || !currentCase.id) { showToast('Save the report first.', 'error'); return; }
+  const data = {
+    hazard_fixed_date: document.getElementById('hz-fixed-date').value,
+    hazard_fixed_notes: document.getElementById('hz-fixed-notes').value.trim(),
+  };
+  try {
+    await setDoc(doc(db, 'safety2027_cases', currentCase.id), data, { merge: true });
+    currentCase = { ...currentCase, ...data };
+    document.getElementById('hazard-fixed-overlay').hidden = true;
+    renderCaseView();
+    showToast('Fix recorded.');
   } catch (err) {
     console.error(err);
     showToast('Could not save — ' + err.message, 'error');
@@ -702,15 +919,35 @@ document.getElementById('close-case-btn').addEventListener('click', async () => 
 // ---- render the whole case view ----
 function renderCaseView() {
   const c = currentCase || {};
+  const hazard = isHazardType(c.type);
+
+  document.getElementById('hazard-fixed-card').hidden = !hazard;
+  document.getElementById('review-card').hidden = hazard;
+  document.getElementById('vp-card').hidden = hazard;
+  document.getElementById('training-card').hidden = hazard;
+  document.getElementById('follow-card').hidden = hazard;
+  document.getElementById('download-vp-pdf-btn').hidden = hazard;
+  document.getElementById('refusal-link-btn').hidden = hazard || c.treatment !== 'refused';
+
   document.getElementById('d1-pill').textContent = c.late_report ? 'Reported late (>24h)' : (c.occurred ? 'Reported on time' : '');
   document.getElementById('intake-summary').innerHTML = [
     ['Type', c.type || '—'], ['Employee', c.emp_name || '—'], ['EE ID', c.ee_id || '—'],
-    ['Manager', mgrName(c.manager)], ['Nature / body part', c.nature || '—'],
-    ['Occurred', fmtDT(c.occurred)], ['Reported to HR', fmtDT(c.reported)],
-    ['Medical treatment', TREATMENT_LABEL[c.treatment] || '—'],
+    ['Manager', mgrName(c.manager)], [hazard ? 'Hazard observed' : 'Nature / body part', c.nature || '—'],
+    [hazard ? 'Noticed' : 'Occurred', fmtDT(c.occurred)], ['Reported to HR', fmtDT(c.reported)],
+    ...(hazard ? [] : [['Medical treatment', TREATMENT_LABEL[c.treatment] || '—']]),
     ['Cost (tracking only)', c.cost != null ? '$' + Number(c.cost).toLocaleString() : '—'],
   ].map(([l, v]) => `<div class="field"><label class="f-lab">${l}</label><div style="font-size:13px">${escapeHtml(String(v))}</div></div>`).join('');
-  document.getElementById('refusal-link-btn').hidden = c.treatment !== 'refused';
+
+  if (hazard) {
+    const fixDays = (c.hazard_fixed_date && c.occurred) ? Math.round((new Date(c.hazard_fixed_date + 'T12:00') - new Date(c.occurred)) / 86400000) : null;
+    document.getElementById('dh-pill').textContent = fixDays === null ? '' : (fixDays <= 14 ? `${fixDays}d — on time` : `${fixDays}d — over`);
+    document.getElementById('hazard-fixed-summary').innerHTML = c.hazard_fixed_date ? [
+      ['Date fixed', fmtDateOnly(c.hazard_fixed_date)],
+      ['Days to fix', fixDays === null ? '—' : `${fixDays} days`],
+      ['Notes', c.hazard_fixed_notes || '—'],
+    ].map(([l, v]) => `<div class="field"><label class="f-lab">${l}</label><div style="font-size:13px">${escapeHtml(String(v))}</div></div>`).join('')
+      : '<div class="dim" style="font-size:12.5px">Not fixed yet.</div>';
+  }
 
   document.getElementById('d2-pill').textContent = c.review_completed_at ? (c.review_late ? 'Review >72h' : 'Review on time') : '';
   document.getElementById('review-summary').innerHTML = (c.root_cause || c.manager_notes || c.review_completed_at) ? [
@@ -765,27 +1002,40 @@ document.getElementById('refusal-link-btn').addEventListener('click', () => {
 // ---- printable document (Parts 1-4) ----
 function docSheetHtml() {
   const c = currentCase || {};
+  const hazard = isHazardType(c.type);
   let h = `
     <div class="form-doc-inner">
       <div class="form-head"><img src="${LOGO_DATA_URL}" alt="SouthWest Landscape"><div class="wordmark">SouthWest<br>Landscape</div></div>
-      <h1 class="form-title">Incident Report</h1>
+      <h1 class="form-title">${hazard ? 'Hazard Report' : 'Incident Report'}</h1>
       <div class="form-section">Part 1 — Intake</div>
       <div class="form-grid c2">
-        <div class="form-cell"><b>Date occurred</b>${fmtDT(c.occurred)}</div>
+        <div class="form-cell"><b>${hazard ? 'Date noticed' : 'Date occurred'}</b>${fmtDT(c.occurred)}</div>
         <div class="form-cell"><b>Date reported to HR</b>${fmtDT(c.reported)}</div>
         <div class="form-cell"><b>Employee involved</b>${escapeHtml(c.emp_name || '—')}</div>
         <div class="form-cell"><b>EE ID</b>${escapeHtml(c.ee_id || '—')}</div>
         <div class="form-cell"><b>Manager / supervisor</b>${escapeHtml(mgrName(c.manager))}</div>
-        <div class="form-cell"><b>Nature / body part</b>${escapeHtml(c.nature || '—')}</div>
+        <div class="form-cell"><b>${hazard ? 'Hazard observed' : 'Nature / body part'}</b>${escapeHtml(c.nature || '—')}</div>
       </div>
       <div class="form-section">Incident type</div>
       <div class="form-box">${escapeHtml(c.type || '—')}</div>
-      <div class="form-section">What happened — in the employee's own words</div>
+      <div class="form-section">${hazard ? 'Description of the hazard' : "What happened — in the employee's own words"}</div>
       <div class="form-box">${escapeHtml(c.description || '—')}</div>
+  `;
+  if (!hazard) {
+    h += `
       <div class="form-section">Medical treatment</div>
       <div class="form-box">${TREATMENT_LABEL[c.treatment] || '—'}</div>
-  `;
-  if (c.root_cause || c.manager_notes || c.review_completed_at) {
+    `;
+  }
+  if (hazard && c.hazard_fixed_date) {
+    h += `
+      <div class="form-section">Part 2 — Fixed</div>
+      <div class="form-grid c2"><div class="form-cell"><b>Date fixed</b>${fmtDateOnly(c.hazard_fixed_date)}</div></div>
+      <div class="form-section">Notes</div>
+      <div class="form-box">${escapeHtml(c.hazard_fixed_notes || '—')}</div>
+    `;
+  }
+  if (!hazard && (c.root_cause || c.manager_notes || c.review_completed_at)) {
     h += `
       <div class="form-section">Part 2 — HR + Manager review</div>
       <div class="form-box">${escapeHtml(c.root_cause || '—')}</div>
@@ -931,6 +1181,7 @@ document.querySelectorAll('#top-tabs .tab').forEach((btn) => {
     document.querySelectorAll('#top-tabs .tab').forEach((b) => b.classList.toggle('active', b === btn));
     document.getElementById('tab-incidents').hidden = btn.dataset.tab !== 'incidents';
     document.getElementById('tab-tailgates').hidden = btn.dataset.tab !== 'tailgates';
+    document.getElementById('tab-hazardsaudits').hidden = btn.dataset.tab !== 'hazardsaudits';
   });
 });
 
@@ -1122,9 +1373,295 @@ document.getElementById('tg-save-btn').addEventListener('click', async () => {
   }
 });
 
+// ---- Hazards & Audits: field audit checklist ----
+// The same six-section checklist from the real "Field Safety Audit"
+// sheet (fieldaudits.html), carried over verbatim so this page and the
+// printed form never drift apart. Kept as its own collection
+// (safety2027_audits) rather than field_audits, for the same reason as
+// everything else in Safety 2027.
+const AU_SECTIONS = [
+  { id: 'heat', label: '1. Heat and Weather', items: [
+    { id: '1.1', text: 'Drinking water available and enough for the crew' },
+    { id: '1.2', text: 'Shade available and cool-down rest allowed' },
+    { id: '1.3', text: 'Written heat procedures on site' },
+    { id: '1.4', text: 'Crew can state the job site address for 911' },
+    { id: '1.5', text: 'At 95°F or higher, high-heat procedures in place' },
+  ]},
+  { id: 'ppe', label: '2. Personal Protective Equipment', items: [
+    { id: '2.1', text: 'Eye/face protection worn when required' },
+    { id: '2.2', text: 'Hearing protection worn when required' },
+    { id: '2.3', text: 'Gloves, chaps, hard hats, and boots worn when required' },
+    { id: '2.4', text: 'High-visibility clothing worn near traffic' },
+    { id: '2.5', text: 'PPE in good condition' },
+  ]},
+  { id: 'equip', label: '3. Equipment and Tools', items: [
+    { id: '3.1', text: 'Pre-use inspection done, guards in place' },
+    { id: '3.2', text: 'Tools in good condition, used as intended' },
+    { id: '3.3', text: 'Fuel and chemicals stored and labeled properly' },
+    { id: '3.4', text: 'Fire extinguisher on truck, charged, in date' },
+  ]},
+  { id: 'vehicles', label: '4. Vehicles and Trailers', items: [
+    { id: '4.1', text: 'Pre-trip check done, no defects' },
+    { id: '4.2', text: 'Trailer hitch, chains, and lights in good order' },
+    { id: '4.3', text: 'Loads secured' },
+    { id: '4.4', text: 'Backing done with a spotter where possible' },
+  ]},
+  { id: 'crew', label: '5. Crew Knowledge and Documentation', items: [
+    { id: '5.1', text: 'Last tailgate held and signed in GotSafety' },
+    { id: '5.2', text: 'Employees know how to report an injury or hazard' },
+    { id: '5.3', text: 'First aid kit on truck and stocked' },
+    { id: '5.4', text: 'Employees say they can report a problem without fear' },
+  ]},
+  { id: 'dept', label: '6. Department-Specific', items: [
+    { id: '6.1', text: 'Maintenance: ladders, sprayers, pesticide handling', dept: 'Maintenance' },
+    { id: '6.2', text: 'Trees: climbing gear, chipper, power line clearance', dept: 'Trees' },
+    { id: '6.3', text: 'Enhancements: utilities marked, trench safety, traffic control', dept: 'Enhancements' },
+    { id: '6.4', text: 'Mechanics: lockout-tagout, jack stands, compressed air', dept: 'Mechanics' },
+  ]},
+];
+
+function renderAuChecklistSections() {
+  document.getElementById('au-checklist-sections').innerHTML = AU_SECTIONS.map((section) => `
+    <div class="card" style="margin:16px 0;background:var(--bg)">
+      <div class="card-h"><h3>${escapeHtml(section.label)}</h3><span></span></div>
+      <table>
+        <thead><tr><th>Item</th><th style="width:110px">Result</th><th>Notes</th></tr></thead>
+        <tbody>
+          ${section.items.map((item) => `
+            <tr>
+              <td>${item.id} ${escapeHtml(item.text)}</td>
+              <td>
+                <select class="f-in au-item-result" data-item="${item.id}" style="padding:4px">
+                  <option value="">—</option>
+                  <option value="y">Y</option>
+                  <option value="n">N</option>
+                  <option value="na">N/A</option>
+                </select>
+              </td>
+              <td><input class="f-in au-item-notes" data-item="${item.id}" style="padding:4px"></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `).join('');
+  document.querySelectorAll('.au-item-result').forEach((sel) => sel.addEventListener('change', updateAuLiveScore));
+}
+renderAuChecklistSections();
+
+document.getElementById('au-department').addEventListener('change', (e) => {
+  const dept = e.target.value;
+  AU_SECTIONS.find((s) => s.id === 'dept').items.forEach((item) => {
+    const sel = document.querySelector(`.au-item-result[data-item="${item.id}"]`);
+    if (!sel.value) sel.value = item.dept === dept ? '' : 'na';
+  });
+  updateAuLiveScore();
+});
+document.getElementById('au-stopped').addEventListener('change', (e) => {
+  document.getElementById('au-stopped-detail-field').hidden = e.target.value !== 'yes';
+});
+
+function readAuChecklist() {
+  const items = {}, notes = {};
+  document.querySelectorAll('.au-item-result').forEach((sel) => { if (sel.value) items[sel.dataset.item] = sel.value; });
+  document.querySelectorAll('.au-item-notes').forEach((inp) => { if (inp.value.trim()) notes[inp.dataset.item] = inp.value.trim(); });
+  return { items, notes };
+}
+function auPassRate(items) {
+  const vals = Object.values(items);
+  const y = vals.filter((v) => v === 'y').length;
+  const n = vals.filter((v) => v === 'n').length;
+  return (y + n) ? y / (y + n) : null;
+}
+function updateAuLiveScore() {
+  const { items } = readAuChecklist();
+  const rate = auPassRate(items);
+  document.getElementById('au-live-score').textContent = rate === null ? '—' : `${Math.round(rate * 100)}%`;
+}
+
+let staff = [];
+async function loadStaff() {
+  const snap = await getDocs(collection(db, 'users'));
+  staff = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  document.getElementById('au-auditor').innerHTML = '<option value="">Select…</option>' +
+    staff.map((s) => `<option value="${s.id}">${escapeHtml(s.name || s.email || s.id)}</option>`).join('');
+}
+
+function auFindingRowEl(data = {}) {
+  const row = document.createElement('div');
+  row.className = 'frow au-finding-row';
+  row.style.alignItems = 'flex-end';
+  row.dataset.taskCreated = data.taskCreated ? '1' : '';
+  row.innerHTML = `
+    <div class="field" style="flex:2"><label class="f-lab">Finding / hazard observed</label><input class="f-in au-finding-text"></div>
+    <div class="field" style="flex:2"><label class="f-lab">Corrective action</label><input class="f-in au-finding-action"></div>
+    <div class="field"><label class="f-lab">Responsible</label><select class="f-in au-finding-owner"><option value="">Choose…</option>${staff.map((s) => `<option value="${s.id}">${escapeHtml(s.name || s.email || s.id)}</option>`).join('')}</select></div>
+    <div class="field"><label class="f-lab">Due date</label><input class="f-in au-finding-due" type="date"></div>
+    <div class="field"><label class="f-lab">Priority</label>
+      <select class="f-in au-finding-priority">
+        <option value="H">H — before work continues</option>
+        <option value="M">M — within 7 days</option>
+        <option value="L">L — next opportunity</option>
+      </select>
+    </div>
+    <button class="gh" type="button" style="margin-bottom:10px" aria-label="Remove row">&times;</button>
+  `;
+  row.querySelector('.au-finding-text').value = data.finding || '';
+  row.querySelector('.au-finding-action').value = data.action || '';
+  row.querySelector('.au-finding-owner').value = data.responsible_id || '';
+  row.querySelector('.au-finding-due').value = data.due || '';
+  row.querySelector('.au-finding-priority').value = data.priority || 'M';
+  row.querySelector('button').addEventListener('click', () => row.remove());
+  return row;
+}
+function collectAuFindings() {
+  return [...document.querySelectorAll('.au-finding-row')].map((row) => ({
+    finding: row.querySelector('.au-finding-text').value.trim(),
+    action: row.querySelector('.au-finding-action').value.trim(),
+    responsible_id: row.querySelector('.au-finding-owner').value,
+    due: row.querySelector('.au-finding-due').value,
+    priority: row.querySelector('.au-finding-priority').value,
+    taskCreated: row.dataset.taskCreated === '1',
+  })).filter((f) => f.finding || f.action);
+}
+document.getElementById('au-add-finding-btn').addEventListener('click', () => {
+  document.getElementById('au-finding-rows').appendChild(auFindingRowEl());
+});
+
+let audits = [];
+async function loadAudits() {
+  const snap = await getDocs(collection(db, 'safety2027_audits'));
+  audits = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  renderAuditLog();
+  renderAuditScoreTable();
+}
+
+function renderAuditLog() {
+  document.getElementById('au-log-summary').textContent = `${audits.length} logged`;
+  document.getElementById('au-rows').innerHTML = audits.length ? audits.map((a) => {
+    const rate = auPassRate(a.items || {});
+    const findingCount = (a.findings || []).length;
+    const resultLabel = { meets: 'Meets expectations', needs_improvement: 'Needs improvement', followup_required: 'Follow-up required' }[a.overall_result] || '—';
+    const resultPill = a.overall_result === 'meets' ? '<span class="pill ok">' + resultLabel + '</span>'
+      : a.overall_result === 'followup_required' ? '<span class="pill bad">' + resultLabel + '</span>'
+      : '<span class="pill mid">' + resultLabel + '</span>';
+    return `
+      <tr>
+        <td class="mono">${fmtDateOnly(a.date)}</td>
+        <td class="mono">${escapeHtml(a.branch || '—')}</td>
+        <td class="dim">${escapeHtml(a.department || '—')}</td>
+        <td class="dim">${escapeHtml(a.manager || '')}</td>
+        <td class="dim">${escapeHtml(a.auditor_name || '')}</td>
+        <td class="mono">${rate === null ? '—' : Math.round(rate * 100) + '%'}</td>
+        <td>${resultPill}</td>
+        <td class="mono">${findingCount}</td>
+      </tr>
+    `;
+  }).join('') : '<tr><td colspan="8" class="dim">No field audits logged yet.</td></tr>';
+}
+
+// The example scale straight from "Safety Bonus Explained in Plain
+// English": 90%+ full points, 80-89% most, 70-79% about half, under
+//70% none -- the same scale fieldaudits.html already illustrates this
+// with, since it's the same 15-point Field audits bucket.
+function auExamplePoints(rate) {
+  if (rate === null) return null;
+  if (rate >= 0.9) return 15;
+  if (rate >= 0.8) return 12;
+  if (rate >= 0.7) return 7.5;
+  return 0;
+}
+function renderAuditScoreTable() {
+  const year = '2027';
+  const inYear = audits.filter((a) => a.date && a.date.startsWith(year));
+  document.getElementById('au-score-rows').innerHTML = managerList.length ? managerList.map((name) => {
+    const mine = inYear.filter((a) => a.manager === name);
+    let y = 0, n = 0;
+    mine.forEach((a) => { Object.values(a.items || {}).forEach((v) => { if (v === 'y') y++; if (v === 'n') n++; }); });
+    const rate = (y + n) ? y / (y + n) : null;
+    const pts = auExamplePoints(rate);
+    return `
+      <tr>
+        <td>${escapeHtml(name)}</td>
+        <td class="mono" style="text-align:right">${mine.length}</td>
+        <td class="mono" style="text-align:right">${y + n}</td>
+        <td class="mono" style="text-align:right">${rate === null ? '—' : Math.round(rate * 100) + '%'}</td>
+        <td class="mono" style="text-align:right">${pts === null ? '—' : pts}</td>
+      </tr>
+    `;
+  }).join('') : '<tr><td colspan="5" class="dim">No managers marked yet — add them in Settings → Managers.</td></tr>';
+}
+
+document.getElementById('audit-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const { items, notes } = readAuChecklist();
+  const findings = collectAuFindings();
+  const auditorSel = document.getElementById('au-auditor');
+  const auditorName = (staff.find((s) => s.id === auditorSel.value) || {}).name || '';
+
+  try {
+    const batch = writeBatch(db);
+    const auditRef = doc(collection(db, 'safety2027_audits'));
+
+    const findingsOut = findings.map((f) => {
+      if (!f.taskCreated && f.responsible_id && f.due) {
+        batch.set(doc(collection(db, 'tasks')), {
+          assigned_to: f.responsible_id, due_date: f.due,
+          instructions: `Safety 2027 field audit finding (priority ${f.priority}) — ${f.finding || f.action}${f.action && f.finding ? ' — fix: ' + f.action : ''}`,
+          recurring: 'none', status: 'open', linked_doc_id: auditRef.id, linked_doc_type: 'safety2027_audit',
+          entered_by: profile.uid, entered_at: serverTimestamp(),
+        });
+        return { ...f, taskCreated: true };
+      }
+      return f;
+    });
+
+    batch.set(auditRef, {
+      date: document.getElementById('au-date').value,
+      time: document.getElementById('au-time').value,
+      auditor_id: auditorSel.value,
+      auditor_name: auditorName,
+      branch: document.getElementById('au-branch').value,
+      department: document.getElementById('au-department').value,
+      manager: document.getElementById('au-manager').value,
+      foreman_crew: document.getElementById('au-foreman').value.trim(),
+      job_site: document.getElementById('au-jobsite').value.trim(),
+      items, item_notes: notes,
+      work_stopped: document.getElementById('au-stopped').value === 'yes',
+      work_stopped_detail: document.getElementById('au-stopped').value === 'yes' ? document.getElementById('au-stopped-detail').value.trim() : '',
+      findings: findingsOut,
+      overall_result: document.getElementById('au-result').value,
+      entered_by: profile.uid, entered_at: serverTimestamp(),
+    });
+
+    await batch.commit();
+    await addDoc(collection(db, 'activity'), {
+      module: 'safety2027',
+      item: `Safety 2027 field audit — ${document.getElementById('au-branch').value} ${document.getElementById('au-department').value} (${document.getElementById('au-manager').value})`,
+      entered_by: profile.uid, entered_at: serverTimestamp(),
+    });
+
+    document.getElementById('audit-form').reset();
+    document.getElementById('au-date').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('au-finding-rows').innerHTML = '';
+    document.querySelectorAll('.au-item-result').forEach((sel) => sel.value = '');
+    document.querySelectorAll('.au-item-notes').forEach((inp) => inp.value = '');
+    document.getElementById('au-stopped-detail-field').hidden = true;
+    document.getElementById('au-live-score').textContent = '—';
+    showToast('Field audit logged.');
+    await loadAudits();
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save — ' + err.message, 'error');
+  }
+});
+document.getElementById('au-date').value = new Date().toISOString().slice(0, 10);
+
 await loadManagers();
 await loadCases();
 await loadTailgates();
+await loadStaff();
+await loadAudits();
 </script>
 </body>
 </html>
