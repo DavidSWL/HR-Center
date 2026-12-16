@@ -445,6 +445,15 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Tailgate log for the same Safety 2027 program -- kept separate from
+    // safety_meetings for the same reason as the cases above.
+    match /safety2027_tailgates/{tailgateId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data);
+      allow delete: if false;
+    }
+
     // ---- foreman training ---------------------------------------------
     // David runs these live (call or in person) and checks off who
     // attended — foremen never log in themselves. Topics are reusable

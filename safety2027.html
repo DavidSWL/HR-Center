@@ -18,6 +18,10 @@
   .form-doc { border:none !important; box-shadow:none !important; }
   @page { size:letter; margin:0.5in; }
 }
+.tabs{display:flex;gap:0;border:1px solid var(--line);width:fit-content;margin-bottom:16px}
+.tabs .tab{padding:9px 20px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;color:var(--faint);border-right:1px solid var(--line)}
+.tabs .tab:last-child{border-right:none}
+.tabs .tab.active{background:var(--accent);color:#fff}
 </style>
 </head>
 <body>
@@ -42,6 +46,13 @@
       <div class="banner no-print" style="margin-bottom:16px;padding:10px 16px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;color:var(--muted)">
         A separate, parallel safety process from Incidents / Field audits / Safety meetings — its own record of report, review, VP response, retraining, and close-out for each quarter's manager evaluation.
       </div>
+
+      <div class="tabs no-print" id="top-tabs">
+        <div class="tab active" data-tab="incidents">Incident workflow</div>
+        <div class="tab" data-tab="tailgates">Tailgates</div>
+      </div>
+
+      <div id="tab-incidents">
 
       <div id="list-view" class="no-print">
         <div class="card" style="margin-bottom:16px">
@@ -125,6 +136,70 @@
             <button class="gh solid" type="button" id="close-case-btn">Close this out</button>
             <button class="gh" type="button" id="print-full-btn">Print full report</button>
           </div>
+        </div>
+      </div>
+
+      </div>
+
+      <div id="tab-tailgates" class="no-print" hidden>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Log a 2027 tailgate</h3><span>Week 1 (days 1–7) and week 3 (days 15–21)</span></div>
+          <div class="card-body">
+            <div class="frow">
+              <div class="field">
+                <label class="f-lab">Date completed</label>
+                <input class="f-in" id="tg-date" type="date">
+                <span class="dim" id="tg-window-warning" hidden style="font-size:11px;color:var(--alertTx)">This date isn't in week 1 (days 1–7) or week 3 (days 15–21) — it won't count toward either requirement.</span>
+              </div>
+              <div class="field">
+                <label class="f-lab">Division / crew</label>
+                <select class="f-in" id="tg-division"><option value="">All</option></select>
+              </div>
+            </div>
+            <div class="field">
+              <label class="f-lab">Manager this crew reports to</label>
+              <select class="f-in" id="tg-manager"><option value="">Not specified</option></select>
+              <span class="dim" style="font-size:11px">Needed for this to count toward that manager's tailgate completion, below.</span>
+            </div>
+            <div class="field">
+              <label class="f-lab">Topic</label>
+              <input class="f-in" id="tg-topic">
+              <span class="dim" style="font-size:11px">Fills in from the 2027 schedule once date and division are set — still yours to edit.</span>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin:12px 0 14px">
+              <input type="checkbox" id="tg-signin"> Sign-in sheet on file
+            </label>
+            <button class="gh solid" type="button" id="tg-save-btn">Log tailgate</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Completion by manager</h3><span>2 required per month — weeks 1 and 3</span></div>
+          <div class="tools"><input class="inp" id="tg-completion-month" type="month"></div>
+          <table>
+            <thead><tr><th>Manager</th><th>Week 1</th><th>Week 3</th><th>Status</th></tr></thead>
+            <tbody id="tg-completion-rows"></tbody>
+          </table>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Completion — full year</h3><span>What the quarterly score is actually based on, not any one month</span></div>
+          <div class="tools"><select class="inp" id="tg-completion-year"></select></div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr id="tg-year-head"></tr></thead>
+              <tbody id="tg-year-rows"></tbody>
+            </table>
+          </div>
+          <div class="legend">Each month needs both week 1 and week 3 on file to count — a green check means both happened on time that month; a red mark means at least one was missing.</div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h3>2027 tailgate log</h3><span id="tg-log-summary">—</span></div>
+          <table>
+            <thead><tr><th>Date</th><th>Topic</th><th>Division</th><th>Manager</th><th>Sign-in</th></tr></thead>
+            <tbody id="tg-rows"></tbody>
+          </table>
         </div>
       </div>
 
@@ -266,6 +341,7 @@ const TREATMENT_LABEL = { treated: 'Treated on site', clinic: 'Sent to clinic / 
 
 let employees = [];
 let managerList = []; // names, matching the fieldaudits.html pattern
+let managerDivisionByName = {}; // each manager's own division, for auto-filling the crew's division
 let cases = [];
 let currentCase = null; // { id, ...data } or null when creating fresh
 
@@ -274,10 +350,17 @@ async function loadManagers() {
   employees = empSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.status !== 'terminated');
   const mgrSnap = await getDoc(doc(db, 'settings', 'managers'));
   const managerIds = new Set(mgrSnap.exists() ? (mgrSnap.data().employee_ids || []) : []);
-  managerList = employees.filter((e) => managerIds.has(e.id)).map((e) => `${e.first_name} ${e.last_name}`).sort();
+  const managers = employees.filter((e) => managerIds.has(e.id));
+  managerList = managers.map((e) => `${e.first_name} ${e.last_name}`).sort();
+  managerDivisionByName = {};
+  managers.forEach((e) => { managerDivisionByName[`${e.first_name} ${e.last_name}`] = e.division || ''; });
   const opts = managerList.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
   document.getElementById('in-manager').innerHTML = '<option value="">Select…</option>' + opts;
   document.getElementById('filter-mgr').innerHTML = '<option value="">All managers</option>' + opts;
+  document.getElementById('tg-manager').innerHTML = '<option value="">Not specified</option>' + opts;
+
+  const divisions = [...new Set(employees.map((e) => e.division).filter(Boolean))].sort();
+  document.getElementById('tg-division').innerHTML = '<option value="">All</option>' + divisions.map((d) => `<option>${escapeHtml(d)}</option>`).join('');
 }
 
 function mgrName(name) { return name || '—'; }
@@ -842,8 +925,206 @@ document.getElementById('download-vp-pdf-btn').addEventListener('click', async (
   }
 });
 
+// ---- tab switching ----
+document.querySelectorAll('#top-tabs .tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#top-tabs .tab').forEach((b) => b.classList.toggle('active', b === btn));
+    document.getElementById('tab-incidents').hidden = btn.dataset.tab !== 'incidents';
+    document.getElementById('tab-tailgates').hidden = btn.dataset.tab !== 'tailgates';
+  });
+});
+
+// ---- Tailgates ----
+// The 2027 topic schedule, carried over verbatim from safetymeetings.html
+// (the annual system's own tailgate page) -- week 1 is the same lesson for
+// everyone; week 3 depends on the division. Kept as a separate collection
+// here rather than reading safety_meetings, per the owner's explicit
+// choice to keep Safety 2027 a parallel system, not a shared one.
+const TAILGATE_SCHEDULE = {
+  1: { week1: 'Reporting Work Related Injury and Illness', week3: { Maintenance: 'Step Ladder Safety', Trees: 'Tree Work: Climbing Equipment', Enhancements: 'Digging Bar Safety', Mechanics: 'Hand and Power Tool Safety' } },
+  2: { week1: 'Slips, Trips and Falls', week3: { Maintenance: 'Lawn Mowers: Pushing', Trees: 'Fall Protection: Harness Safety', Enhancements: 'Excavation Safety-Utilities', Mechanics: 'Lockout/Tagout' } },
+  3: { week1: 'Repetitive Motion Injury', week3: { Maintenance: 'Weed Eater Safety', Trees: 'Tree Work: Chainsaw Safety', Enhancements: 'Walk-Behind Trencher Safety', Mechanics: 'Jack and Jack Stand Safety' } },
+  4: { week1: 'Heat Illness Prevention', week3: { Maintenance: 'Pesticide Safety', Trees: 'Electricity: Working Near High-Voltage Power Lines (California)', Enhancements: 'Excavation Safety-Preventing Cave Ins', Mechanics: 'Compressed Air Safety' } },
+  5: { week1: 'Defensive Driving Practices', week3: { Maintenance: 'Rattlesnake Safety', Trees: 'Wasp Safety', Enhancements: 'Rattlesnake Safety', Mechanics: 'Hazard Communication (SDS)' } },
+  6: { week1: 'Heat Illness Prevention: High Heat', week3: { Maintenance: 'Leaf Blower Safety', Trees: 'Bucket Truck Safety', Enhancements: 'Skid Steer Safety', Mechanics: 'Battery Safety' } },
+  7: { week1: 'PPE: Personal Protective Equipment', week3: { Maintenance: 'Hedge Trimmer Safety', Trees: 'Palm Tree: Frond Pruning/Trimming Safety', Enhancements: 'Team Lifting Safety', Mechanics: 'Welding and Cutting Safety' } },
+  8: { week1: 'Workplace Violence Program (California)', week3: { Maintenance: 'Lawn Mowers: Ride On', Trees: 'Wood Chipper Safety', Enhancements: 'Concrete Cut-Off Saw', Mechanics: 'Chemical Handling and Solvents' } },
+  9: { week1: 'Wildfire Prevention', week3: { Maintenance: 'Landscaping: Backpack Sprayer Safety', Trees: 'Tree Work: Aerial Rescue', Enhancements: 'Landscaping Irrigation', Mechanics: 'Fire Safety: Flammable Liquids' } },
+  10: { week1: 'Sexual Harassment in the Workplace', week3: { Maintenance: 'Working Near Busy Streets Safely', Trees: 'Tree Removal', Enhancements: 'Jackhammer Safety', Mechanics: 'Hearing Conservation' } },
+  11: { week1: 'Driving: Dawn and Dusk Driving Safety', week3: { Maintenance: 'Kneeling and Squatting Techniques', Trees: 'Downed Power Lines Safety', Enhancements: 'Traffic Control', Mechanics: 'Safe Lifting of Heavy Parts' } },
+  12: { week1: 'Near Misses and Accidents', week3: { Maintenance: 'Trailer and Tongue Safety', Trees: 'Struck-By Hazards', Enhancements: 'Rock and Mud Slide Safety', Mechanics: 'Eye and Face Protection' } },
+};
+
+let tailgates = [];
+
+document.getElementById('tg-date').value = new Date().toISOString().slice(0, 10);
+document.getElementById('tg-completion-month').value = new Date().toISOString().slice(0, 7);
+
+function weekOfMonth(dateStr) {
+  const day = Number(dateStr.slice(8, 10));
+  if (day >= 1 && day <= 7) return 1;
+  if (day >= 15 && day <= 21) return 3;
+  return null;
+}
+function weekWindowEnd(month, wk) {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y, m - 1, wk === 1 ? 7 : 21, 23, 59, 59);
+}
+function weekCellHtml(loggedDate, month, wk) {
+  if (loggedDate) return `<span class="pill ok">Completed</span><div class="mono" style="margin-top:3px;font-size:11px">${fmtDateOnly(loggedDate)}</div>`;
+  const overdue = new Date() > weekWindowEnd(month, wk);
+  return overdue ? '<span class="pill bad">Overdue</span>' : '<span class="dim">Not due yet</span>';
+}
+
+function updateAutoTopic() {
+  const dateVal = document.getElementById('tg-date').value;
+  const warning = document.getElementById('tg-window-warning');
+  if (!dateVal) { warning.hidden = true; return; }
+  const wk = weekOfMonth(dateVal);
+  warning.hidden = wk !== null;
+  if (!wk) return;
+  const month = Number(dateVal.slice(5, 7));
+  const division = document.getElementById('tg-division').value;
+  const sched = TAILGATE_SCHEDULE[month];
+  const topic = wk === 1 ? sched.week1 : (sched.week3[division] || '');
+  if (topic) document.getElementById('tg-topic').value = topic;
+}
+document.getElementById('tg-date').addEventListener('change', updateAutoTopic);
+document.getElementById('tg-division').addEventListener('change', updateAutoTopic);
+document.getElementById('tg-manager').addEventListener('change', (e) => {
+  const div = managerDivisionByName[e.target.value];
+  if (div) { document.getElementById('tg-division').value = div; updateAutoTopic(); }
+});
+
+async function loadTailgates() {
+  const snap = await getDocs(collection(db, 'safety2027_tailgates'));
+  tailgates = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  renderTailgateLog();
+  renderTgCompletion();
+  populateTgCompletionYears();
+  renderTgYearGrid();
+}
+
+function renderTailgateLog() {
+  document.getElementById('tg-log-summary').textContent = `${tailgates.length} logged`;
+  document.getElementById('tg-rows').innerHTML = tailgates.length ? tailgates.map((t) => `
+    <tr>
+      <td class="mono">${fmtDateOnly(t.date)}</td>
+      <td>${escapeHtml(t.topic || '')}</td>
+      <td class="mono dim">${escapeHtml(t.division || 'All')}</td>
+      <td class="dim">${escapeHtml(t.manager || '—')}</td>
+      <td>${t.sign_in_sheet ? '<span class="pill ok">On file</span>' : '<span class="pill bad">Missing</span>'}</td>
+    </tr>
+  `).join('') : '<tr><td colspan="5" class="dim">No tailgates logged yet.</td></tr>';
+}
+
+function renderTgCompletion() {
+  const month = document.getElementById('tg-completion-month').value;
+  const tbody = document.getElementById('tg-completion-rows');
+  if (!month) { tbody.innerHTML = '<tr><td colspan="4" class="dim">Pick a month above.</td></tr>'; return; }
+
+  const inMonth = tailgates.filter((t) => t.manager && t.date && t.date.startsWith(month));
+  const week1ByManager = {}, week3ByManager = {};
+  inMonth.forEach((t) => {
+    const wk = weekOfMonth(t.date);
+    if (wk === 1 && !week1ByManager[t.manager]) week1ByManager[t.manager] = t.date;
+    if (wk === 3 && !week3ByManager[t.manager]) week3ByManager[t.manager] = t.date;
+  });
+
+  tbody.innerHTML = managerList.length ? managerList.map((name) => {
+    const w1 = week1ByManager[name], w3 = week3ByManager[name];
+    const w1Overdue = !w1 && new Date() > weekWindowEnd(month, 1);
+    const w3Overdue = !w3 && new Date() > weekWindowEnd(month, 3);
+    const status = w1 && w3 ? '<span class="pill ok">Complete</span>'
+      : (w1 || w3) ? '<span class="pill mid">Partial</span>'
+      : (w1Overdue || w3Overdue) ? '<span class="pill bad">Overdue</span>'
+      : '<span class="dim">Pending</span>';
+    return `
+      <tr>
+        <td>${escapeHtml(name)}</td>
+        <td>${weekCellHtml(w1, month, 1)}</td>
+        <td>${weekCellHtml(w3, month, 3)}</td>
+        <td>${status}</td>
+      </tr>
+    `;
+  }).join('') : '<tr><td colspan="4" class="dim">No managers marked yet — add them in Settings → Managers.</td></tr>';
+}
+
+const MONTH_LABELS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+
+function monthIsComplete(name, monthStr) {
+  const inMonth = tailgates.filter((t) => t.manager === name && t.date && t.date.startsWith(monthStr));
+  let w1 = false, w3 = false;
+  inMonth.forEach((t) => {
+    const wk = weekOfMonth(t.date);
+    if (wk === 1) w1 = true;
+    if (wk === 3) w3 = true;
+  });
+  return w1 && w3;
+}
+
+function populateTgCompletionYears() {
+  const sel = document.getElementById('tg-completion-year');
+  const years = new Set([2027]);
+  tailgates.forEach((t) => { if (t.date) years.add(Number(t.date.slice(0, 4))); });
+  const sorted = [...years].sort((a, b) => b - a);
+  const prev = sel.value;
+  sel.innerHTML = sorted.map((y) => `<option value="${y}">${y}</option>`).join('');
+  sel.value = sorted.includes(Number(prev)) ? prev : '2027';
+}
+
+function renderTgYearGrid() {
+  const year = document.getElementById('tg-completion-year').value;
+  document.getElementById('tg-year-head').innerHTML = '<th>Manager</th>' +
+    MONTH_LABELS.map((l, i) => `<th style="text-align:center" title="${year}-${String(i + 1).padStart(2, '0')}">${l}</th>`).join('') +
+    '<th style="text-align:right">Months complete</th>';
+  document.getElementById('tg-year-rows').innerHTML = managerList.length ? managerList.map((name) => {
+    const cells = MONTH_LABELS.map((_, i) => {
+      const monthStr = `${year}-${String(i + 1).padStart(2, '0')}`;
+      return monthIsComplete(name, monthStr)
+        ? '<td style="text-align:center"><span class="pill ok">✓</span></td>'
+        : '<td style="text-align:center"><span class="pill bad">✗</span></td>';
+    }).join('');
+    const complete = MONTH_LABELS.filter((_, i) => monthIsComplete(name, `${year}-${String(i + 1).padStart(2, '0')}`)).length;
+    return `<tr><td>${escapeHtml(name)}</td>${cells}<td class="mono" style="text-align:right">${complete}/12</td></tr>`;
+  }).join('') : '<tr><td colspan="14" class="dim">No managers marked yet — add them in Settings → Managers.</td></tr>';
+}
+
+document.getElementById('tg-completion-month').addEventListener('change', renderTgCompletion);
+document.getElementById('tg-completion-year').addEventListener('change', renderTgYearGrid);
+
+document.getElementById('tg-save-btn').addEventListener('click', async () => {
+  const dateVal = document.getElementById('tg-date').value;
+  const topic = document.getElementById('tg-topic').value.trim();
+  if (!dateVal || !topic) { showToast('Date and topic are required.', 'error'); return; }
+  try {
+    await setDoc(doc(collection(db, 'safety2027_tailgates')), {
+      date: dateVal,
+      topic,
+      division: document.getElementById('tg-division').value,
+      manager: document.getElementById('tg-manager').value,
+      sign_in_sheet: document.getElementById('tg-signin').checked,
+      entered_by: profile.uid,
+      entered_at: serverTimestamp(),
+    });
+    await addDoc(collection(db, 'activity'), {
+      module: 'safety2027', item: `Safety 2027 tailgate logged — ${topic}`,
+      entered_by: profile.uid, entered_at: serverTimestamp(),
+    });
+    document.getElementById('tg-topic').value = '';
+    document.getElementById('tg-signin').checked = false;
+    document.getElementById('tg-window-warning').hidden = true;
+    showToast('Tailgate logged.');
+    await loadTailgates();
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save — ' + err.message, 'error');
+  }
+});
+
 await loadManagers();
 await loadCases();
+await loadTailgates();
 </script>
 </body>
 </html>
