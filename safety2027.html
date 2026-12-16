@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safety 2027 — SWL HR</title>
+<link rel="icon" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<style>
+@media print {
+  .side, .bar, .no-print { display:none !important; }
+  .app { display:block; }
+  .view { padding:0; }
+  .form-doc { border:none !important; box-shadow:none !important; }
+  @page { size:letter; margin:0.5in; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="side" id="sidebar"></aside>
+
+  <div class="main" id="main" data-theme="light">
+    <header class="bar">
+      <div><h1>Safety 2027</h1></div>
+      <div style="display:flex;align-items:center;gap:18px">
+        <div class="toggle">
+          <button class="on" data-t="light" type="button">Light</button>
+          <button data-t="dark" type="button">Dark</button>
+        </div>
+        <div class="s" id="header-date"></div>
+      </div>
+    </header>
+
+    <section class="view">
+
+      <div class="banner no-print" style="margin-bottom:16px;padding:10px 16px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;color:var(--muted)">
+        A separate, parallel safety process from Incidents / Field audits / Safety meetings — its own record of report, review, VP response, retraining, and close-out for each quarter's manager evaluation.
+      </div>
+
+      <div id="list-view" class="no-print">
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Cases</h3><span></span></div>
+          <div class="tools">
+            <select class="inp" id="filter-mgr"><option value="">All managers</option></select>
+            <button class="gh solid" type="button" id="new-case-btn" style="margin-left:auto">+ Report new incident</button>
+          </div>
+          <table>
+            <thead><tr><th>Date</th><th>Employee</th><th>Manager</th><th>Type</th><th>Stage</th><th>Status</th></tr></thead>
+            <tbody id="case-rows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="case-view" class="no-print" hidden>
+        <button class="gh" type="button" id="back-to-list-btn" style="margin-bottom:14px">&larr; Back to cases</button>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>1 &middot; Report, with the employee</h3><span id="d1-pill"></span></div>
+          <div class="card-body">
+            <div class="frow" id="intake-summary"></div>
+            <button class="gh" type="button" id="edit-intake-btn">Edit report</button>
+            <button class="gh" type="button" id="view-doc-btn">View / print report</button>
+            <button class="gh" type="button" id="download-vp-pdf-btn">Download PDF for VP</button>
+            <button class="gh no-print" type="button" id="refusal-link-btn" hidden>Open medical refusal form</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>2 &middot; HR + Manager review</h3><span id="d2-pill"></span></div>
+          <div class="card-body">
+            <div class="frow" id="review-summary"></div>
+            <button class="gh" type="button" id="edit-review-btn">Open review</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>3 &middot; VP of Operations response</h3><span class="pill" id="vp-badge">Awaiting response</span></div>
+          <div class="card-body">
+            <p class="dim" style="font-size:12.5px;margin:0 0 10px">Download the PDF above and send it to the VP of Operations. When she sends her filled copy back, upload it here — her typed answers come in automatically.</p>
+            <div class="form-cell" id="vp-filebox" style="border:1px dashed var(--edge);padding:10px;display:flex;align-items:center;gap:10px">
+              <span id="vp-file-label">No file uploaded yet</span>
+              <input type="file" accept="application/pdf" id="vp-pdf-upload" style="display:none">
+              <button class="gh" type="button" id="vp-upload-btn" style="margin-left:auto">Upload her response</button>
+              <button class="gh" type="button" id="vp-edit-btn" hidden>Edit manually</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>4 &middot; Retraining</h3><span id="d4-pill"></span></div>
+          <div class="card-body">
+            <div class="frow" id="training-summary"></div>
+            <button class="gh" type="button" id="edit-training-btn">Open retraining record</button>
+            <div style="margin-top:10px">
+              <label class="f-lab">Crew sign-in sheet</label>
+              <div class="form-cell" id="signin-filebox" style="border:1px dashed var(--edge);padding:10px;display:flex;align-items:center;gap:10px;margin-top:4px">
+                <span id="signin-file-label">No sign-in sheet uploaded yet</span>
+                <input type="file" accept="application/pdf,image/*" id="signin-upload" style="display:none">
+                <button class="gh" type="button" id="signin-upload-btn" style="margin-left:auto">Upload</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>5 &middot; 30-day follow-up</h3><span></span></div>
+          <div class="card-body">
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:8px"><input type="checkbox" id="follow-na"> Not applicable — no follow-up needed this time</label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:8px"><input type="checkbox" id="follow-done"> Follow-up completed</label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px"><input type="checkbox" id="follow-no-repeat"> No repeat of the fixed cause</label>
+            <button class="gh solid" type="button" id="save-follow-btn" style="margin-top:10px">Save</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h3>6 &middot; Package completed</h3><span class="pill" id="close-badge">Open</span></div>
+          <div class="card-body">
+            <div class="frow" id="package-summary"></div>
+            <button class="gh solid" type="button" id="close-case-btn">Close this out</button>
+            <button class="gh" type="button" id="print-full-btn">Print full report</button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </div>
+</div>
+
+<!-- Printable document, matches the real form-doc family used across the app -->
+<div class="form-doc" id="doc-sheet" hidden style="margin-top:20px"></div>
+
+<!-- INTAKE MODAL -->
+<div class="modal-overlay no-print" id="intake-overlay" hidden>
+  <div class="modal" style="width:640px">
+    <div class="modal-h"><h3>Report an incident</h3><button class="modal-close" type="button" id="intake-close">&times;</button></div>
+    <div class="modal-body">
+      <div class="frow">
+        <div class="field"><label class="f-lab">Incident type</label>
+          <select class="f-in" id="in-type"><option>Injury</option><option>Vehicle accident</option><option>Company property damage</option><option>Client property damage</option><option>Near miss</option></select>
+        </div>
+        <div class="field"><label class="f-lab">Manager this crew reports to</label>
+          <select class="f-in" id="in-manager"><option value="">Select…</option></select>
+        </div>
+      </div>
+      <div class="frow">
+        <div class="field"><label class="f-lab">Employee</label><input class="f-in" id="in-employee"></div>
+        <div class="field"><label class="f-lab">EE ID</label><input class="f-in" id="in-eeid"></div>
+      </div>
+      <div class="field"><label class="f-lab">Nature / body part</label><input class="f-in" id="in-nature"></div>
+      <div class="frow">
+        <div class="field"><label class="f-lab">Date &amp; time occurred</label><input class="f-in" id="in-occurred" type="datetime-local"></div>
+        <div class="field"><label class="f-lab">Date &amp; time reported to HR</label><input class="f-in" id="in-reported" type="datetime-local"></div>
+      </div>
+      <div class="field"><label class="f-lab">What happened — in the employee's own words</label><textarea class="f-in" id="in-description" rows="3"></textarea></div>
+      <div class="field"><label class="f-lab">Cost — your tracking, not part of the scorecard</label><input class="f-in" id="in-cost" type="number" min="0" step="0.01"></div>
+      <div class="field"><label class="f-lab">Medical treatment</label>
+        <select class="f-in" id="in-treatment">
+          <option value="treated">Treated on site</option>
+          <option value="clinic">Sent to clinic / ER</option>
+          <option value="none">No treatment needed</option>
+          <option value="refused">Refused</option>
+        </select>
+      </div>
+      <div class="frow" id="in-refusal-note" hidden><div class="field dim" style="font-size:12px">Marking this refused means you'll need to complete the real Medical Treatment Refusal acknowledgment (with her initials and signature) in Document generator — a shortcut to it appears on this case once saved.</div></div>
+    </div>
+    <div class="modal-actions">
+      <button class="gh" type="button" id="intake-cancel">Cancel</button>
+      <button class="gh solid" type="button" id="intake-save">Save &amp; close</button>
+    </div>
+  </div>
+</div>
+
+<!-- REVIEW MODAL -->
+<div class="modal-overlay no-print" id="review-overlay" hidden>
+  <div class="modal" style="width:560px">
+    <div class="modal-h"><h3>HR + Manager review</h3><button class="modal-close" type="button" id="review-close">&times;</button></div>
+    <div class="modal-body">
+      <p class="dim" style="font-size:11.5px;margin:0 0 10px">This becomes the PDF that goes to the VP of Operations.</p>
+      <div class="field"><label class="f-lab">Date &amp; time this review was completed</label><input class="f-in" id="rv-completed" type="datetime-local"></div>
+      <div class="field"><label class="f-lab">Root cause</label><textarea class="f-in" id="rv-rootcause" rows="3"></textarea></div>
+      <div class="field"><label class="f-lab">Was it preventable?</label>
+        <select class="f-in" id="rv-preventable"><option value="">Select…</option><option value="yes">Yes</option><option value="no">No</option></select>
+      </div>
+      <div class="field"><label class="f-lab">Manager notes</label><textarea class="f-in" id="rv-notes" rows="4"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="gh" type="button" id="review-cancel">Cancel</button>
+      <button class="gh solid" type="button" id="review-save">Save &amp; close</button>
+    </div>
+  </div>
+</div>
+
+<!-- VP MANUAL ENTRY MODAL -->
+<div class="modal-overlay no-print" id="vp-overlay" hidden>
+  <div class="modal" style="width:560px">
+    <div class="modal-h"><h3>VP of Operations response</h3><button class="modal-close" type="button" id="vp-close">&times;</button></div>
+    <div class="modal-body">
+      <div class="field"><label class="f-lab">Her decision</label>
+        <select class="f-in" id="vp-decision">
+          <option value="notes">Notes only — no decision yet</option>
+          <option value="approved">Approved</option>
+          <option value="approved_rev">Approved with revision</option>
+        </select>
+      </div>
+      <div class="field"><label class="f-lab">Her notes</label><textarea class="f-in" id="vp-notes-in" rows="4"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="gh" type="button" id="vp-cancel">Cancel</button>
+      <button class="gh solid" type="button" id="vp-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- RETRAINING MODAL -->
+<div class="modal-overlay no-print" id="training-overlay" hidden>
+  <div class="modal" style="width:560px">
+    <div class="modal-h"><h3>Retraining record</h3><button class="modal-close" type="button" id="training-close">&times;</button></div>
+    <div class="modal-body">
+      <div class="frow">
+        <div class="field"><label class="f-lab">Date retraining occurred</label><input class="f-in" id="tr-date" type="date"></div>
+        <div class="field"><label class="f-lab">Location</label><input class="f-in" id="tr-location"></div>
+      </div>
+      <div class="field"><label class="f-lab">Conducted by</label><input class="f-in" id="tr-trainer"></div>
+      <div class="field"><label class="f-lab">Notes — what was covered</label><textarea class="f-in" id="tr-notes" rows="3"></textarea></div>
+      <div class="field"><label class="f-lab">Trainer signature</label>
+        <div style="border:1px solid var(--edge);background:#fafafa;margin-bottom:6px"><canvas id="tr-sig-pad" style="width:100%;height:90px;display:block;cursor:crosshair;touch-action:none"></canvas></div>
+        <button type="button" class="gh" id="tr-sig-clear">Clear signature</button>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="gh" type="button" id="training-cancel">Cancel</button>
+      <button class="gh solid" type="button" id="training-save">Save &amp; close</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { requireAuth } from './auth.js';
+import { initShell, showToast } from './app.js';
+import { db } from './firebaseconfig.js';
+import { LOGO_DATA_URL } from './letterhead-assets.js';
+import {
+  collection, doc, getDoc, getDocs, setDoc, addDoc, serverTimestamp,
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+const profile = await requireAuth();
+if (!profile) throw new Error('not authenticated');
+initShell('safety2027', profile);
+
+document.getElementById('header-date').textContent =
+  new Date().toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+
+const TREATMENT_LABEL = { treated: 'Treated on site', clinic: 'Sent to clinic / ER', none: 'No treatment needed', refused: 'Refused' };
+
+let employees = [];
+let managerList = []; // names, matching the fieldaudits.html pattern
+let cases = [];
+let currentCase = null; // { id, ...data } or null when creating fresh
+
+async function loadManagers() {
+  const empSnap = await getDocs(collection(db, 'employees'));
+  employees = empSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.status !== 'terminated');
+  const mgrSnap = await getDoc(doc(db, 'settings', 'managers'));
+  const managerIds = new Set(mgrSnap.exists() ? (mgrSnap.data().employee_ids || []) : []);
+  managerList = employees.filter((e) => managerIds.has(e.id)).map((e) => `${e.first_name} ${e.last_name}`).sort();
+  const opts = managerList.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+  document.getElementById('in-manager').innerHTML = '<option value="">Select…</option>' + opts;
+  document.getElementById('filter-mgr').innerHTML = '<option value="">All managers</option>' + opts;
+}
+
+function mgrName(name) { return name || '—'; }
+function fmtDT(v) { if (!v) return '—'; const d = new Date(v); return isNaN(d) ? '—' : d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+function fmtDateOnly(v) { if (!v) return '—'; const d = new Date(v + 'T12:00'); return isNaN(d) ? '—' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+
+// ---- case list ----
+async function loadCases() {
+  const snap = await getDocs(collection(db, 'safety2027_cases'));
+  cases = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.occurred || '').localeCompare(a.occurred || ''));
+  renderCaseList();
+}
+function caseStage(c) {
+  if (c.closed_at) return 'Closed';
+  if (!c.review_completed_at && !c.root_cause) return 'Report';
+  if (!c.vp_uploaded) return 'Awaiting VP';
+  if (!c.training_date) return 'Retraining';
+  if (!c.follow_na && !c.follow_done) return 'Follow-up';
+  return 'Package';
+}
+function renderCaseList() {
+  const filter = document.getElementById('filter-mgr').value;
+  const rows = cases.filter((c) => !filter || c.manager === filter);
+  document.getElementById('case-rows').innerHTML = rows.length ? rows.map((c) => `
+    <tr style="cursor:pointer" onclick="window.__openCase('${c.id}')">
+      <td class="mono">${c.occurred ? fmtDT(c.occurred) : '—'}</td>
+      <td>${escapeHtml(c.emp_name || '')}</td>
+      <td class="dim">${escapeHtml(mgrName(c.manager))}</td>
+      <td>${escapeHtml(c.type || '')}</td>
+      <td><span class="pill ${c.closed_at ? 'ok' : 'mid'}">${caseStage(c)}</span></td>
+      <td>${c.closed_at ? '<span class="pill ok">Closed</span>' : '<span class="dim">Open</span>'}</td>
+    </tr>
+  `).join('') : '<tr><td colspan="6" class="dim">No cases yet.</td></tr>';
+}
+document.getElementById('filter-mgr').addEventListener('change', renderCaseList);
+
+window.__openCase = async (id) => {
+  const snap = await getDoc(doc(db, 'safety2027_cases', id));
+  if (!snap.exists()) { showToast('Could not load that case.', 'error'); return; }
+  currentCase = { id: snap.id, ...snap.data() };
+  document.getElementById('list-view').hidden = true;
+  document.getElementById('case-view').hidden = false;
+  renderCaseView();
+};
+document.getElementById('back-to-list-btn').addEventListener('click', () => {
+  currentCase = null;
+  document.getElementById('case-view').hidden = true;
+  document.getElementById('list-view').hidden = false;
+  loadCases();
+});
+
+// ---- stage 1: intake ----
+document.getElementById('new-case-btn').addEventListener('click', () => openIntakeModal(true));
+document.getElementById('edit-intake-btn').addEventListener('click', () => openIntakeModal(false));
+document.getElementById('intake-close').addEventListener('click', closeIntakeModal);
+document.getElementById('intake-cancel').addEventListener('click', closeIntakeModal);
+document.getElementById('in-treatment').addEventListener('change', (e) => {
+  document.getElementById('in-refusal-note').hidden = e.target.value !== 'refused';
+});
+
+function openIntakeModal(fresh) {
+  const c = fresh ? {} : currentCase || {};
+  document.getElementById('in-type').value = c.type || 'Injury';
+  document.getElementById('in-manager').value = c.manager || '';
+  document.getElementById('in-employee').value = c.emp_name || '';
+  document.getElementById('in-eeid').value = c.ee_id || '';
+  document.getElementById('in-nature').value = c.nature || '';
+  document.getElementById('in-occurred').value = c.occurred || '';
+  document.getElementById('in-reported').value = c.reported || '';
+  document.getElementById('in-description').value = c.description || '';
+  document.getElementById('in-cost').value = c.cost != null ? c.cost : '';
+  document.getElementById('in-treatment').value = c.treatment || 'treated';
+  document.getElementById('in-refusal-note').hidden = (c.treatment || 'treated') !== 'refused';
+  document.getElementById('intake-overlay').hidden = false;
+}
+function closeIntakeModal() { document.getElementById('intake-overlay').hidden = true; }
+
+document.getElementById('intake-save').addEventListener('click', async () => {
+  const occurred = document.getElementById('in-occurred').value;
+  const reported = document.getElementById('in-reported').value;
+  let lateReport = false;
+  if (occurred && reported) lateReport = (new Date(reported) - new Date(occurred)) / 36e5 > 24;
+  const mgrKey = document.getElementById('in-manager').value;
+  if (!mgrKey) { showToast('Select a manager.', 'error'); return; }
+  const data = {
+    type: document.getElementById('in-type').value,
+    manager: mgrKey,
+    emp_name: document.getElementById('in-employee').value.trim(),
+    ee_id: document.getElementById('in-eeid').value.trim(),
+    nature: document.getElementById('in-nature').value.trim(),
+    occurred, reported, late_report: lateReport,
+    description: document.getElementById('in-description').value.trim(),
+    cost: document.getElementById('in-cost').value ? Number(document.getElementById('in-cost').value) : null,
+    treatment: document.getElementById('in-treatment').value,
+  };
+  try {
+    if (currentCase && currentCase.id) {
+      await setDoc(doc(db, 'safety2027_cases', currentCase.id), data, { merge: true });
+      currentCase = { ...currentCase, ...data };
+    } else {
+      const ref = doc(collection(db, 'safety2027_cases'));
+      await setDoc(ref, { ...data, status: 'open', entered_by: profile.uid, entered_at: serverTimestamp() });
+      currentCase = { id: ref.id, ...data };
+      document.getElementById('list-view').hidden = true;
+      document.getElementById('case-view').hidden = false;
+    }
+    await addDoc(collection(db, 'activity'), {
+      module: 'safety2027', item: `Safety 2027 incident reported — ${data.emp_name || 'Unknown'}`,
+      entered_by: profile.uid, entered_at: serverTimestamp(),
+    });
+    closeIntakeModal();
+    renderCaseView();
+    showToast('Report saved.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save — ' + err.message, 'error');
+  }
+});
+
+// ---- stage 2: review ----
+document.getElementById('edit-review-btn').addEventListener('click', () => {
+  const c = currentCase || {};
+  document.getElementById('rv-completed').value = c.review_completed_at || '';
+  document.getElementById('rv-rootcause').value = c.root_cause || '';
+  document.getElementById('rv-preventable').value = c.preventable || '';
+  document.getElementById('rv-notes').value = c.manager_notes || '';
+  document.getElementById('review-overlay').hidden = false;
+});
+document.getElementById('review-close').addEventListener('click', () => { document.getElementById('review-overlay').hidden = true; });
+document.getElementById('review-cancel').addEventListener('click', () => { document.getElementById('review-overlay').hidden = true; });
+document.getElementById('review-save').addEventListener('click', async () => {
+  if (!currentCase || !currentCase.id) { showToast('Save the report first.', 'error'); return; }
+  const completedAt = document.getElementById('rv-completed').value;
+  let lateReview = false;
+  if (currentCase.reported && completedAt) lateReview = (new Date(completedAt) - new Date(currentCase.reported)) / 36e5 > 72;
+  const data = {
+    review_completed_at: completedAt, review_late: lateReview,
+    root_cause: document.getElementById('rv-rootcause').value.trim(),
+    preventable: document.getElementById('rv-preventable').value,
+    manager_notes: document.getElementById('rv-notes').value.trim(),
+  };
+  try {
+    await setDoc(doc(db, 'safety2027_cases', currentCase.id), data, { merge: true });
+    currentCase = { ...currentCase, ...data };
+    document.getElementById('review-overlay').hidden = true;
+    renderCaseView();
+    showToast('Review saved.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save — ' + err.message, 'error');
+  }
+});
+
+// ---- stage 3: VP response ----
+document.getElementById('vp-upload-btn').addEventListener('click', () => document.getElementById('vp-pdf-upload').click());
+document.getElementById('vp-pdf-upload').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 500 * 1024) { showToast('That PDF is too large to attach (max ~500KB).', 'error'); e.target.value = ''; return; }
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await PDFLib.PDFDocument.load(arrayBuffer);
+    const form = pdf.getForm();
+    const getText = (name) => { try { return form.getTextField(name).getText() || ''; } catch { return ''; } };
+    const getCheck = (name) => { try { return form.getCheckBox(name).isChecked(); } catch { return false; } };
+    let decision = 'notes';
+    if (getCheck('vp_decision_approved')) decision = 'approved';
+    else if (getCheck('vp_decision_approved_rev')) decision = 'approved_rev';
+    const notes = getText('vp_notes');
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    const data = { vp_uploaded: true, vp_decision: decision, vp_notes: notes, vp_pdf_data_url: dataUrl };
+    await setDoc(doc(db, 'safety2027_cases', currentCase.id), data, { merge: true });
+    currentCase = { ...currentCase, ...data };
+    renderCaseView();
+    showToast('Read her PDF and saved it.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not read that PDF — use "Edit manually" instead.', 'error');
+  } finally {
+    e.target.value = '';
+  }
+});
+document.getElementById('vp-edit-btn').addEventListener('click', () => {
+  const c = currentCase || {};
+  document.getElementById('vp-decision').value = c.vp_decision || 'notes';
+  document.getElementById('vp-notes-in').value = c.vp_notes || '';
+  document.getElementById('vp-overlay').hidden = false;
+});
+document.getElementById('vp-close').addEventListener('click', () => { document.getElementById('vp-overlay').hidden = true; });
+document.getElementById('vp-cancel').addEventListener('click', () => { document.getElementById('vp-overlay').hidden = true; });
+document.getElementById('vp-save').addEventListener('click', async () => {
+  const data = { vp_uploaded: true, vp_decision: document.getElementById('vp-decision').value, vp_notes: document.getElementById('vp-notes-in').value.trim() };
+  try {
+    await setDoc(doc(db, 'safety2027_cases', currentCase.id), data, { merge: true });
+    currentCase = { ...currentCase, ...data };
+    document.getElementById('vp-overlay').hidden = true;
+    renderCaseView();
+    showToast('VP response saved.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save — ' + err.message, 'error');
+  }
+});
+
+// ---- stage 4: retraining ----
+const sigPads = {};
+function setUpSignaturePad(canvasId, clearBtnId) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ratio = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * ratio;
+  canvas.height = rect.height * ratio;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio, ratio);
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#111';
+  const state = { ctx, drawing: false, hasStroke: false };
+  sigPads[canvasId] = state;
+  const pos = (e) => { const r = canvas.getBoundingClientRect(); const p = e.touches ? e.touches[0] : e; return { x: p.clientX - r.left, y: p.clientY - r.top }; };
+  const start = (e) => { e.preventDefault(); state.drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+  const move = (e) => { if (!state.drawing) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); state.hasStroke = true; };
+  const end = () => { state.drawing = false; };
+  canvas.addEventListener('mousedown', start);
+  canvas.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', end);
+  canvas.addEventListener('touchstart', start, { passive: false });
+  canvas.addEventListener('touchmove', move, { passive: false });
+  canvas.addEventListener('touchend', end);
+  document.getElementById(clearBtnId).addEventListener('click', () => { ctx.clearRect(0, 0, canvas.width, canvas.height); state.hasStroke = false; });
+}
+
+document.getElementById('edit-training-btn').addEventListener('click', () => {
+  const c = currentCase || {};
+  document.getElementById('tr-date').value = c.training_date || '';
+  document.getElementById('tr-location').value = c.training_location || '';
+  document.getElementById('tr-trainer').value = c.training_trainer || '';
+  document.getElementById('tr-notes').value = c.training_notes || '';
+  document.getElementById('training-overlay').hidden = false;
+  requestAnimationFrame(() => {
+    setUpSignaturePad('tr-sig-pad', 'tr-sig-clear');
+    if (c.training_signature_data_url) {
+      const img = new Image();
+      const state = sigPads['tr-sig-pad'];
+      const canvas = document.getElementById('tr-sig-pad');
+      img.onload = () => { state.ctx.drawImage(img, 0, 0, canvas.getBoundingClientRect().width, canvas.getBoundingClientRect().height); state.hasStroke = true; };
+      img.src = c.training_signature_data_url;
+    }
+  });
+});
+document.getElementById('training-close').addEventListener('click', () => { document.getElementById('training-overlay').hidden = true; });
+document.getElementById('training-cancel').addEventListener('click', () => { document.getElementById('training-overlay').hidden = true; });
+document.getElementById('training-save').addEventListener('click', async () => {
+  const sigState = sigPads['tr-sig-pad'];
+  const sigCanvas = document.getElementById('tr-sig-pad');
+  const data = {
+    training_date: document.getElementById('tr-date').value,
+    training_location: document.getElementById('tr-location').value.trim(),
+    training_trainer: document.getElementById('tr-trainer').value.trim(),
+    training_notes: document.getElementById('tr-notes').value.trim(),
+  };
+  if (sigState && sigState.hasStroke) data.training_signature_data_url = sigCanvas.toDataURL('image/png');
+  try {
+    await setDoc(doc(db, 'safety2027_cases', currentCase.id), data, { merge: true });
+    currentCase = { ...currentCase, ...data };
+    document.getElementById('training-overlay').hidden = true;
+    renderCaseView();
+    showToast('Retraining record saved.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save — ' + err.message, 'error');
+  }
+});
+
+document.getElementById('signin-upload-btn').addEventListener('click', () => document.getElementById('signin-upload').click());
+document.getElementById('signin-upload').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 500 * 1024) { showToast('That file is too large to attach (max ~500KB).', 'error'); e.target.value = ''; return; }
+  try {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    const data = { training_signin_uploaded: true, training_signin_data_url: dataUrl };
+    await setDoc(doc(db, 'safety2027_cases', currentCase.id), data, { merge: true });
+    currentCase = { ...currentCase, ...data };
+    renderCaseView();
+    showToast('Sign-in sheet uploaded.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not upload — ' + err.message, 'error');
+  } finally {
+    e.target.value = '';
+  }
+});
+
+// ---- stage 5: follow-up ----
+document.getElementById('save-follow-btn').addEventListener('click', async () => {
+  const data = {
+    follow_na: document.getElementById('follow-na').checked,
+    follow_done: document.getElementById('follow-done').checked,
+    follow_no_repeat: document.getElementById('follow-no-repeat').checked,
+  };
+  try {
+    await setDoc(doc(db, 'safety2027_cases', currentCase.id), data, { merge: true });
+    currentCase = { ...currentCase, ...data };
+    renderCaseView();
+    showToast('Follow-up saved.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save — ' + err.message, 'error');
+  }
+});
+
+// ---- stage 6: close out ----
+document.getElementById('close-case-btn').addEventListener('click', async () => {
+  const closing = !currentCase.closed_at;
+  const data = { closed_at: closing ? new Date().toISOString() : null, status: closing ? 'closed' : 'open' };
+  try {
+    await setDoc(doc(db, 'safety2027_cases', currentCase.id), data, { merge: true });
+    currentCase = { ...currentCase, ...data };
+    renderCaseView();
+    showToast(closing ? 'Case closed out.' : 'Case reopened.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save — ' + err.message, 'error');
+  }
+});
+
+// ---- render the whole case view ----
+function renderCaseView() {
+  const c = currentCase || {};
+  document.getElementById('d1-pill').textContent = c.late_report ? 'Reported late (>24h)' : (c.occurred ? 'Reported on time' : '');
+  document.getElementById('intake-summary').innerHTML = [
+    ['Type', c.type || '—'], ['Employee', c.emp_name || '—'], ['EE ID', c.ee_id || '—'],
+    ['Manager', mgrName(c.manager)], ['Nature / body part', c.nature || '—'],
+    ['Occurred', fmtDT(c.occurred)], ['Reported to HR', fmtDT(c.reported)],
+    ['Medical treatment', TREATMENT_LABEL[c.treatment] || '—'],
+    ['Cost (tracking only)', c.cost != null ? '$' + Number(c.cost).toLocaleString() : '—'],
+  ].map(([l, v]) => `<div class="field"><label class="f-lab">${l}</label><div style="font-size:13px">${escapeHtml(String(v))}</div></div>`).join('');
+  document.getElementById('refusal-link-btn').hidden = c.treatment !== 'refused';
+
+  document.getElementById('d2-pill').textContent = c.review_completed_at ? (c.review_late ? 'Review >72h' : 'Review on time') : '';
+  document.getElementById('review-summary').innerHTML = (c.root_cause || c.manager_notes || c.review_completed_at) ? [
+    ['Review completed', fmtDT(c.review_completed_at)],
+    ['Root cause', c.root_cause || '—'],
+    ['Preventable?', { yes: 'Yes', no: 'No' }[c.preventable] || '—'],
+    ['Manager notes', c.manager_notes || '—'],
+  ].map(([l, v]) => `<div class="field"><label class="f-lab">${l}</label><div style="font-size:13px">${escapeHtml(String(v))}</div></div>`).join('')
+    : '<div class="dim" style="font-size:12.5px">Not started yet.</div>';
+
+  const vpBadge = document.getElementById('vp-badge');
+  vpBadge.textContent = c.vp_uploaded ? 'Response on file' : 'Awaiting response';
+  vpBadge.className = 'pill ' + (c.vp_uploaded ? 'ok' : 'mid');
+  document.getElementById('vp-file-label').textContent = c.vp_uploaded
+    ? `${{ approved: 'Approved', approved_rev: 'Approved with revision', notes: 'Notes only' }[c.vp_decision] || 'On file'}${c.vp_notes ? ' — ' + c.vp_notes.slice(0, 60) : ''}`
+    : 'No file uploaded yet';
+  document.getElementById('vp-edit-btn').hidden = false;
+
+  const trDays = (c.training_date && c.reported) ? Math.round((new Date(c.training_date + 'T12:00') - new Date(c.reported)) / 86400000) : null;
+  document.getElementById('d4-pill').textContent = trDays === null ? '' : (trDays <= 14 ? `${trDays}d — on time` : `${trDays}d — over`);
+  document.getElementById('training-summary').innerHTML = (c.training_date || c.training_location) ? [
+    ['Date', fmtDateOnly(c.training_date)],
+    ['Days since reported', trDays === null ? '—' : `${trDays} days`],
+    ['Location', c.training_location || '—'],
+    ['Conducted by', c.training_trainer || '—'],
+  ].map(([l, v]) => `<div class="field"><label class="f-lab">${l}</label><div style="font-size:13px">${escapeHtml(String(v))}</div></div>`).join('')
+    : '<div class="dim" style="font-size:12.5px">Not recorded yet.</div>';
+  document.getElementById('signin-file-label').textContent = c.training_signin_uploaded ? 'Uploaded — on file' : 'No sign-in sheet uploaded yet';
+
+  document.getElementById('follow-na').checked = !!c.follow_na;
+  document.getElementById('follow-done').checked = !!c.follow_done;
+  document.getElementById('follow-no-repeat').checked = !!c.follow_no_repeat;
+
+  const closeBadge = document.getElementById('close-badge');
+  closeBadge.textContent = c.closed_at ? 'Closed' : 'Open';
+  closeBadge.className = 'pill ' + (c.closed_at ? 'ok' : 'mid');
+  document.getElementById('close-case-btn').textContent = c.closed_at ? 'Reopen' : 'Close this out';
+  const pkgHrs = c.reported ? (((c.closed_at ? new Date(c.closed_at) : new Date()) - new Date(c.reported)) / 36e5) : null;
+  document.getElementById('package-summary').innerHTML = [
+    ['Status', c.closed_at ? `Closed — ${fmtDT(c.closed_at)}` : 'Open — still tracking'],
+    ['Days since reported', pkgHrs === null ? '—' : `${(pkgHrs / 24).toFixed(1)} days`],
+    ['Review package (7-day measure)', pkgHrs === null ? '—' : (pkgHrs > 168 ? 'Over 7 days' : 'Within 7 days')],
+  ].map(([l, v]) => `<div class="field"><label class="f-lab">${l}</label><div style="font-size:13px">${escapeHtml(String(v))}</div></div>`).join('');
+}
+
+document.getElementById('refusal-link-btn').addEventListener('click', () => {
+  const c = currentCase || {};
+  const params = new URLSearchParams({ open: 'refusal' });
+  window.location.href = `docgen.html?${params.toString()}`;
+});
+
+// ---- printable document (Parts 1-4) ----
+function docSheetHtml() {
+  const c = currentCase || {};
+  let h = `
+    <div class="form-doc-inner">
+      <div class="form-head"><img src="${LOGO_DATA_URL}" alt="SouthWest Landscape"><div class="wordmark">SouthWest<br>Landscape</div></div>
+      <h1 class="form-title">Incident Report</h1>
+      <div class="form-section">Part 1 — Intake</div>
+      <div class="form-grid c2">
+        <div class="form-cell"><b>Date occurred</b>${fmtDT(c.occurred)}</div>
+        <div class="form-cell"><b>Date reported to HR</b>${fmtDT(c.reported)}</div>
+        <div class="form-cell"><b>Employee involved</b>${escapeHtml(c.emp_name || '—')}</div>
+        <div class="form-cell"><b>EE ID</b>${escapeHtml(c.ee_id || '—')}</div>
+        <div class="form-cell"><b>Manager / supervisor</b>${escapeHtml(mgrName(c.manager))}</div>
+        <div class="form-cell"><b>Nature / body part</b>${escapeHtml(c.nature || '—')}</div>
+      </div>
+      <div class="form-section">Incident type</div>
+      <div class="form-box">${escapeHtml(c.type || '—')}</div>
+      <div class="form-section">What happened — in the employee's own words</div>
+      <div class="form-box">${escapeHtml(c.description || '—')}</div>
+      <div class="form-section">Medical treatment</div>
+      <div class="form-box">${TREATMENT_LABEL[c.treatment] || '—'}</div>
+  `;
+  if (c.root_cause || c.manager_notes || c.review_completed_at) {
+    h += `
+      <div class="form-section">Part 2 — HR + Manager review</div>
+      <div class="form-box">${escapeHtml(c.root_cause || '—')}</div>
+      <div class="form-grid c2"><div class="form-cell"><b>Preventable?</b>${{ yes: 'Yes', no: 'No' }[c.preventable] || '—'}</div></div>
+      <div class="form-section">Manager notes</div>
+      <div class="form-box">${escapeHtml(c.manager_notes || '—')}</div>
+    `;
+  }
+  if (c.vp_uploaded) {
+    h += `
+      <div class="form-section">Part 3 — VP of Operations response</div>
+      <div class="form-grid c2"><div class="form-cell"><b>Decision</b>${{ approved: 'Approved', approved_rev: 'Approved with revision', notes: 'Notes only' }[c.vp_decision] || '—'}</div></div>
+      <div class="form-section">Her notes</div>
+      <div class="form-box">${escapeHtml(c.vp_notes || '—')}</div>
+    `;
+  }
+  if (c.training_date) {
+    h += `
+      <div class="form-section">Part 4 — Retraining</div>
+      <div class="form-grid c2">
+        <div class="form-cell"><b>Date</b>${fmtDateOnly(c.training_date)}</div>
+        <div class="form-cell"><b>Location</b>${escapeHtml(c.training_location || '—')}</div>
+        <div class="form-cell"><b>Conducted by</b>${escapeHtml(c.training_trainer || '—')}</div>
+      </div>
+      <div class="form-box">${escapeHtml(c.training_notes || '—')}</div>
+    `;
+  }
+  h += '</div>';
+  return h;
+}
+
+document.getElementById('view-doc-btn').addEventListener('click', () => {
+  const sheet = document.getElementById('doc-sheet');
+  sheet.innerHTML = docSheetHtml();
+  sheet.hidden = false;
+  sheet.scrollIntoView({ behavior: 'smooth' });
+});
+document.getElementById('print-full-btn').addEventListener('click', () => {
+  const sheet = document.getElementById('doc-sheet');
+  sheet.innerHTML = docSheetHtml();
+  sheet.hidden = false;
+  window.print();
+});
+
+// ---- fillable PDF for the VP (Parts 1-2 static, Part 3 real AcroForm) ----
+async function buildFillablePdf(c) {
+  const { PDFDocument, StandardFonts, rgb } = PDFLib;
+  const pdf = await PDFDocument.create();
+  const form = pdf.getForm();
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const reg = await pdf.embedFont(StandardFonts.Helvetica);
+  const logoBytes = new Uint8Array(await (await fetch(LOGO_DATA_URL)).arrayBuffer());
+  const logoImg = await pdf.embedPng(logoBytes);
+  const logoH = 34;
+  const logoDims = logoImg.scale(logoH / logoImg.height);
+  const M = 50, PW = 612, PH = 792, BOTTOM = 56;
+  const dark = rgb(0.24, 0.24, 0.24);
+  let page = pdf.addPage([PW, PH]);
+  let y = PH - 50;
+  function text(str, x, yy, opts = {}) { page.drawText(str || '', { x, y: yy, size: opts.size || 10, font: opts.font || reg, color: opts.color || rgb(0.07, 0.07, 0.07) }); }
+  function wrap(str, x, yy, maxWidth, size, font) {
+    const words = (str || '—').split(' '); let line = '', cy = yy;
+    for (const w of words) {
+      const test = line ? line + ' ' + w : w;
+      if (font.widthOfTextAtSize(test, size) > maxWidth) { text(line, x, cy, { size, font }); cy -= size + 4; line = w; }
+      else line = test;
+    }
+    if (line) { text(line, x, cy, { size, font }); cy -= size + 4; }
+    return cy;
+  }
+  function ensureSpace(h) { if (y - h < BOTTOM) { page = pdf.addPage([PW, PH]); y = PH - 50; } }
+  function sectionHeader(label) { ensureSpace(30); page.drawRectangle({ x: M, y: y - 18, width: PW - 2 * M, height: 18, color: dark }); text(label, M + 6, y - 13, { size: 9, font: bold, color: rgb(1, 1, 1) }); y -= 27; }
+  function qa(question, answer, size = 9.5) { ensureSpace(40); text(question, M, y, { size, font: bold }); y -= size + 5; y = wrap(answer || '—', M, y, PW - 2 * M, size, reg); y -= 8; }
+
+  page.drawImage(logoImg, { x: M, y: y - logoH + 6, width: logoDims.width, height: logoH });
+  y -= logoH + 12;
+  text('Incident Report', M, y, { size: 16, font: bold });
+  y -= 20;
+
+  sectionHeader('PART 1 — INTAKE');
+  qa('Employee', c.emp_name);
+  qa('Manager', mgrName(c.manager));
+  qa('Date occurred', fmtDT(c.occurred));
+  qa('Date reported to HR', fmtDT(c.reported));
+  qa('Nature / body part', c.nature);
+  qa("What happened — in the employee's own words", c.description);
+  qa('Medical treatment', TREATMENT_LABEL[c.treatment]);
+
+  sectionHeader('PART 2 — HR + MANAGER REVIEW');
+  qa('Root cause', c.root_cause);
+  qa('Preventable?', { yes: 'Yes', no: 'No' }[c.preventable]);
+  qa('Manager notes', c.manager_notes);
+
+  sectionHeader('PART 3 — VP OF OPERATIONS REVIEW (TO BE COMPLETED BY THE VP)');
+  ensureSpace(60);
+  [['vp_decision_approved', 'Approved'], ['vp_decision_approved_rev', 'Approved with revision']].forEach(([name, label]) => {
+    const cb = form.createCheckBox(name);
+    cb.addToPage(page, { x: M, y: y - 2, width: 12, height: 12 });
+    text(label, M + 18, y, { size: 10 });
+    y -= 18;
+  });
+  y -= 6;
+  text('NOTES', M, y, { size: 8, font: bold, color: rgb(0.35, 0.35, 0.35) });
+  y -= 12;
+  ensureSpace(80);
+  const notesField = form.createTextField('vp_notes');
+  notesField.enableMultiline();
+  notesField.addToPage(page, { x: M, y: y - 70, width: PW - 2 * M, height: 74, borderWidth: 0.6 });
+  y -= 86;
+  ensureSpace(32);
+  const sigField = form.createTextField('vp_signature');
+  sigField.addToPage(page, { x: M, y: y - 18, width: 220, height: 20, borderWidth: 0.6 });
+  const dateField = form.createTextField('vp_date');
+  dateField.addToPage(page, { x: M + 240, y: y - 18, width: 150, height: 20, borderWidth: 0.6 });
+  text('SIGNATURE', M, y - 28, { size: 8, font: bold, color: rgb(0.35, 0.35, 0.35) });
+  text('DATE', M + 240, y - 28, { size: 8, font: bold, color: rgb(0.35, 0.35, 0.35) });
+
+  return pdf.save();
+}
+
+document.getElementById('download-vp-pdf-btn').addEventListener('click', async () => {
+  const c = currentCase || {};
+  try {
+    const bytes = await buildFillablePdf(c);
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const safe = (s) => (s || 'Unknown').replace(/[\\/:*?"<>|]/g, '-');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Incident Report - ${safe(c.emp_name)} - ${safe(c.occurred ? c.occurred.slice(0, 10) : '')}.pdf`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast('PDF downloaded — send it to the VP of Operations.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not generate the PDF — ' + err.message, 'error');
+  }
+});
+
+await loadManagers();
+await loadCases();
+</script>
+</body>
+</html>

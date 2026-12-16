@@ -428,6 +428,23 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Safety 2027 quarterly manager workflow -- a separate, parallel
+    // incident process from the regular Incidents/incident_reviews
+    // pages, per the owner's explicit choice not to share data between
+    // them. One evolving document per incident carries it through
+    // report -> review -> VP response -> retraining -> close-out.
+    function safety2027FilesOk(data) {
+      return vpPdfOk(data)
+        && (!('training_signin_data_url' in data) || data.training_signin_data_url == null || data.training_signin_data_url.size() < 700000)
+        && (!('training_signature_data_url' in data) || data.training_signature_data_url == null || data.training_signature_data_url.size() < 700000);
+    }
+    match /safety2027_cases/{caseId} {
+      allow read: if isHrUser();
+      allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data) && safety2027FilesOk(request.resource.data);
+      allow update: if isHrUser() && isClean(request.resource.data) && safety2027FilesOk(request.resource.data);
+      allow delete: if false;
+    }
+
     // ---- foreman training ---------------------------------------------
     // David runs these live (call or in person) and checks off who
     // attended — foremen never log in themselves. Topics are reusable
