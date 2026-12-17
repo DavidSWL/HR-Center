@@ -9,12 +9,20 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <style>
 .attn-grid{display:grid}
 .attn-tile{padding:14px 16px;border-right:1px solid var(--line)}
 .attn-tile:last-child{border-right:none}
 .attn-tile .v{font-family:var(--display);font-size:22px;line-height:1}
 .attn-tile .k{font-size:11px;font-weight:600;margin-top:5px;text-transform:uppercase;letter-spacing:.03em;color:var(--faint)}
+@media print {
+  .side, .bar, .no-print { display:none !important; }
+  .app { display:block; }
+  .view { padding:0; }
+  .form-doc { border:none !important; box-shadow:none !important; }
+  @page { size:letter; margin:0.5in; }
+}
 </style>
 </head>
 <body>
@@ -36,19 +44,21 @@
 
     <section class="view">
 
-      <div class="banner" style="margin-bottom:16px;padding:10px 16px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;color:var(--muted)">
+      <div class="banner no-print" style="margin-bottom:16px;padding:10px 16px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;color:var(--muted)">
         Field crew retention, company-wide and by branch — same counting rule as the 2027 manager incentive program: only voluntary departures of field crew count against a branch. HR-directed terminations, layoffs, protected leave, and transfers never do.
       </div>
 
-      <div class="card" style="margin-bottom:16px">
+      <div class="card no-print" style="margin-bottom:16px">
         <div class="card-h"><h3>Company-wide</h3><span></span></div>
         <div class="tools">
           <select class="inp" id="ret-year"></select>
+          <button class="gh" type="button" id="view-report-btn" style="margin-left:auto">View / print report</button>
+          <button class="gh" type="button" id="download-report-btn">Download PDF</button>
         </div>
         <div class="attn-grid" id="company-tiles" style="grid-template-columns:repeat(5,1fr)"></div>
       </div>
 
-      <div class="card" style="margin-bottom:16px">
+      <div class="card no-print" style="margin-bottom:16px">
         <div class="card-h"><h3>Year over year</h3><span>Company-wide field retention, last 5 years</span></div>
         <table>
           <thead><tr id="trend-head"></tr></thead>
@@ -56,7 +66,7 @@
         </table>
       </div>
 
-      <div class="card" style="margin-bottom:16px">
+      <div class="card no-print" style="margin-bottom:16px">
         <div class="card-h"><h3>By branch</h3><span>Starting roster = field crew active on Jan 1 of the selected year</span></div>
         <table>
           <thead><tr><th>Branch</th><th>Manager</th><th style="text-align:right">Starting roster</th><th style="text-align:right">Separations</th><th style="text-align:right">Voluntary</th><th style="text-align:right">Involuntary</th><th style="text-align:right">Counts against</th><th>Retention</th></tr></thead>
@@ -65,17 +75,17 @@
         <div class="legend">90%+ target band is green; 80-89% amber; under 80% red. A branch with fewer than 10 field crew averages this year with last year, per the manager incentive program, shown alongside the single-year number.</div>
       </div>
 
-      <div class="card" style="margin-bottom:16px">
+      <div class="card no-print" style="margin-bottom:16px">
         <div class="card-h"><h3>Non-field / corporate</h3><span>Not scored — shown for completeness</span></div>
         <div class="card-body" id="nonfield-summary" style="font-size:12.5px"></div>
       </div>
 
-      <div class="card" style="margin-bottom:16px" id="dataflag-card" hidden>
+      <div class="card no-print" style="margin-bottom:16px" id="dataflag-card" hidden>
         <div class="card-h"><h3>Needs a look</h3><span>Excluded from every calculation above</span></div>
         <div class="card-body" id="dataflag-body" style="font-size:12.5px"></div>
       </div>
 
-      <div class="card">
+      <div class="card no-print">
         <div class="card-h"><h3>Separations this year</h3><span style="display:flex;align-items:center;gap:10px"><span id="reg-summary">—</span><button class="gh" type="button" id="reg-toggle">Show</button></span></div>
         <div id="reg-wrap" hidden>
           <table>
@@ -85,6 +95,8 @@
         </div>
       </div>
 
+      <div class="form-doc" id="doc-sheet" hidden style="margin-top:20px"></div>
+
     </section>
   </div>
 </div>
@@ -93,6 +105,7 @@
 import { requireAuth } from './auth.js';
 import { initShell, showToast } from './app.js';
 import { db } from './firebaseconfig.js';
+import { LOGO_DATA_URL } from './letterhead-assets.js';
 import {
   collection, doc, getDoc, getDocs,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
@@ -315,6 +328,148 @@ document.getElementById('reg-toggle').addEventListener('click', () => {
   const wrap = document.getElementById('reg-wrap');
   wrap.hidden = !wrap.hidden;
   document.getElementById('reg-toggle').textContent = wrap.hidden ? 'Show' : 'Hide';
+});
+
+// ---- report for the VP: view/print and a real PDF, same figures the
+// screen shows, computed from scratch each time so the report can never
+// disagree with what's on screen ----
+function reportRows(year) {
+  const stats = yearStats(year);
+  const totalRoster = BRANCH_ORDER.reduce((s, b) => s + stats.roster[b], 0);
+  const totalCounted = BRANCH_ORDER.reduce((s, b) => s + stats.byBranch[b].counted, 0);
+  const totalSep = BRANCH_ORDER.reduce((s, b) => s + stats.byBranch[b].sep, 0);
+  const companyPct = retentionPct(totalRoster, totalCounted);
+  const priorStats = yearStats(year - 1);
+  const branchRows = BRANCH_ORDER.map((b) => {
+    const ros = stats.roster[b];
+    const d = stats.byBranch[b];
+    const pct = retentionPct(ros, d.counted);
+    let note = '';
+    if (ros > 0 && ros < 10) {
+      const priorPct = retentionPct(priorStats.roster[b], priorStats.byBranch[b].counted);
+      const avgPct = (pct !== null && priorPct !== null) ? (pct + priorPct) / 2 : pct;
+      note = `Fewer than 10 field crew — averaged with ${year - 1}: ${avgPct === null ? '—' : avgPct.toFixed(1) + '%'}`;
+    }
+    return { branch: b, label: BRANCH_INFO[b].label, roster: ros, sep: d.sep, vol: d.vol, invol: d.invol, counted: d.counted, pct, note };
+  });
+  return { year, totalRoster, totalSep, totalCounted, totalExcluded: totalSep - totalCounted, companyPct, branchRows, nonFieldCount: stats.nonFieldCount };
+}
+
+function retentionDocHtml(year) {
+  const r = reportRows(year);
+  return `
+    <div class="form-doc-inner">
+      <div class="form-head"><img src="${LOGO_DATA_URL}" alt="SouthWest Landscape"><div class="wordmark">SouthWest<br>Landscape</div></div>
+      <h1 class="form-title">${year} Field Crew Retention Report</h1>
+      <p class="dim" style="font-size:12px;margin:0 0 10px">Date range: January 1 – December 31, ${year}. Denominator: field crew active as of January 1, ${year} (reconstructed from hire/separation dates). Counting rule: only a voluntary departure of field crew counts against a branch — HR-directed terminations, layoffs, protected leave, and transfers never do.</p>
+      <div class="form-section">Company-wide</div>
+      <div class="form-grid c3">
+        <div class="form-cell"><b>Starting field roster</b>${r.totalRoster}</div>
+        <div class="form-cell"><b>Separations</b>${r.totalSep}</div>
+        <div class="form-cell"><b>Counts against</b>${r.totalCounted}</div>
+        <div class="form-cell"><b>Excluded</b>${r.totalExcluded}</div>
+        <div class="form-cell"><b>Field retention</b>${r.companyPct === null ? '—' : r.companyPct.toFixed(1) + '%'}</div>
+        <div class="form-cell"><b>Non-field separations</b>${r.nonFieldCount} (not scored)</div>
+      </div>
+      <div class="form-section">By branch</div>
+      <div class="form-grid c2">
+        ${r.branchRows.map((b) => `
+          <div class="form-cell">
+            <b>${escapeHtml(b.label)} (${b.branch})</b>
+            Starting roster ${b.roster} · Separations ${b.sep} (${b.vol} voluntary / ${b.invol} involuntary) · Counts against ${b.counted}<br>
+            Retention: ${b.pct === null ? '—' : b.pct.toFixed(1) + '%'}${b.note ? ' — ' + escapeHtml(b.note) : ''}
+          </div>
+        `).join('')}
+      </div>
+      <div class="form-fine">90%+ meets target · 80–89% near target · below 80% below target. Prepared by HR for the VP's review in determining the manager incentive payout.</div>
+    </div>
+  `;
+}
+document.getElementById('view-report-btn').addEventListener('click', () => {
+  const year = Number(document.getElementById('ret-year').value);
+  const sheet = document.getElementById('doc-sheet');
+  sheet.innerHTML = retentionDocHtml(year);
+  sheet.hidden = false;
+  sheet.scrollIntoView({ behavior: 'smooth' });
+  window.print();
+});
+
+async function buildRetentionPdf(year) {
+  const r = reportRows(year);
+  const { PDFDocument, StandardFonts, rgb } = PDFLib;
+  const pdf = await PDFDocument.create();
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const reg = await pdf.embedFont(StandardFonts.Helvetica);
+  const logoBytes = new Uint8Array(await (await fetch(LOGO_DATA_URL)).arrayBuffer());
+  const logoImg = await pdf.embedPng(logoBytes);
+  const logoH = 34;
+  const logoDims = logoImg.scale(logoH / logoImg.height);
+  const M = 50, PW = 612, PH = 792, BOTTOM = 56;
+  const dark = rgb(0.24, 0.24, 0.24);
+  let page = pdf.addPage([PW, PH]);
+  let y = PH - 50;
+  function text(str, x, yy, opts = {}) { page.drawText(str || '', { x, y: yy, size: opts.size || 10, font: opts.font || reg, color: opts.color || rgb(0.07, 0.07, 0.07) }); }
+  function wrap(str, x, yy, maxWidth, size, font) {
+    const words = (str || '').split(' '); let line = '', cy = yy;
+    for (const w of words) {
+      const test = line ? line + ' ' + w : w;
+      if (font.widthOfTextAtSize(test, size) > maxWidth) { text(line, x, cy, { size, font }); cy -= size + 4; line = w; }
+      else line = test;
+    }
+    if (line) { text(line, x, cy, { size, font }); cy -= size + 4; }
+    return cy;
+  }
+  function ensureSpace(h) { if (y - h < BOTTOM) { page = pdf.addPage([PW, PH]); y = PH - 50; } }
+  function sectionHeader(label) { ensureSpace(30); page.drawRectangle({ x: M, y: y - 18, width: PW - 2 * M, height: 18, color: dark }); text(label, M + 6, y - 13, { size: 9, font: bold, color: rgb(1, 1, 1) }); y -= 27; }
+
+  page.drawImage(logoImg, { x: M, y: y - logoH + 6, width: logoDims.width, height: logoH });
+  y -= logoH + 12;
+  text(`${year} Field Crew Retention Report`, M, y, { size: 16, font: bold });
+  y -= 18;
+  y = wrap(`Date range: January 1 – December 31, ${year}. Denominator: field crew active as of January 1, ${year}. Only a voluntary departure of field crew counts against a branch.`, M, y, PW - 2 * M, 9, reg);
+  y -= 8;
+
+  sectionHeader('COMPANY-WIDE');
+  [['Starting field roster', r.totalRoster], ['Separations', r.totalSep], ['Counts against', r.totalCounted], ['Excluded', r.totalExcluded], ['Field retention', r.companyPct === null ? '—' : r.companyPct.toFixed(1) + '%'], ['Non-field separations (not scored)', r.nonFieldCount]].forEach(([label, val]) => {
+    ensureSpace(16);
+    text(label, M, y, { size: 9.5, font: reg });
+    text(String(val), PW - M - 80, y, { size: 9.5, font: bold });
+    y -= 16;
+  });
+  y -= 6;
+
+  sectionHeader('BY BRANCH');
+  r.branchRows.forEach((b) => {
+    ensureSpace(46);
+    text(`${b.label} (${b.branch})`, M, y, { size: 10, font: bold });
+    text(b.pct === null ? '—' : b.pct.toFixed(1) + '%', PW - M - 50, y, { size: 10, font: bold });
+    y -= 14;
+    y = wrap(`Starting roster ${b.roster} · Separations ${b.sep} (${b.vol} voluntary / ${b.invol} involuntary) · Counts against ${b.counted}`, M, y, PW - 2 * M, 9, reg);
+    if (b.note) { y = wrap(b.note, M, y, PW - 2 * M, 8.5, reg); }
+    y -= 8;
+  });
+  y -= 6;
+  ensureSpace(24);
+  text('90%+ meets target · 80-89% near target · below 80% below target.', M, y, { size: 8.5, font: reg, color: rgb(0.4, 0.4, 0.4) });
+
+  return pdf.save();
+}
+document.getElementById('download-report-btn').addEventListener('click', async () => {
+  const year = Number(document.getElementById('ret-year').value);
+  try {
+    const bytes = await buildRetentionPdf(year);
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Field Crew Retention Report - ${year}.pdf`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast('PDF downloaded.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not generate the PDF — ' + err.message, 'error');
+  }
 });
 
 await loadData();
