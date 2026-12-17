@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retention — SWL HR</title>
+<link rel="icon" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+.attn-grid{display:grid}
+.attn-tile{padding:14px 16px;border-right:1px solid var(--line)}
+.attn-tile:last-child{border-right:none}
+.attn-tile .v{font-family:var(--display);font-size:22px;line-height:1}
+.attn-tile .k{font-size:11px;font-weight:600;margin-top:5px;text-transform:uppercase;letter-spacing:.03em;color:var(--faint)}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="side" id="sidebar"></aside>
+
+  <div class="main" id="main" data-theme="light">
+    <header class="bar">
+      <div><h1>Retention</h1></div>
+      <div style="display:flex;align-items:center;gap:18px">
+        <div class="toggle">
+          <button class="on" data-t="light" type="button">Light</button>
+          <button data-t="dark" type="button">Dark</button>
+        </div>
+        <div class="s" id="header-date"></div>
+      </div>
+    </header>
+
+    <section class="view">
+
+      <div class="banner" style="margin-bottom:16px;padding:10px 16px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;color:var(--muted)">
+        Field crew retention, company-wide and by branch — same counting rule as the 2027 manager incentive program: only voluntary departures of field crew count against a branch. HR-directed terminations, layoffs, protected leave, and transfers never do.
+      </div>
+
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-h"><h3>Company-wide</h3><span></span></div>
+        <div class="tools">
+          <select class="inp" id="ret-year"></select>
+        </div>
+        <div class="attn-grid" id="company-tiles" style="grid-template-columns:repeat(5,1fr)"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-h"><h3>Year over year</h3><span>Company-wide field retention, last 5 years</span></div>
+        <table>
+          <thead><tr id="trend-head"></tr></thead>
+          <tbody><tr id="trend-row"></tr></tbody>
+        </table>
+      </div>
+
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-h"><h3>By branch</h3><span>Starting roster = field crew active on Jan 1 of the selected year</span></div>
+        <table>
+          <thead><tr><th>Branch</th><th>Manager</th><th style="text-align:right">Starting roster</th><th style="text-align:right">Separations</th><th style="text-align:right">Voluntary</th><th style="text-align:right">Involuntary</th><th style="text-align:right">Counts against</th><th>Retention</th></tr></thead>
+          <tbody id="branch-rows"></tbody>
+        </table>
+        <div class="legend">90%+ target band is green; 80-89% amber; under 80% red. A branch with fewer than 10 field crew averages this year with last year, per the manager incentive program, shown alongside the single-year number.</div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-h"><h3>Non-field / corporate</h3><span>Not scored — shown for completeness</span></div>
+        <div class="card-body" id="nonfield-summary" style="font-size:12.5px"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px" id="dataflag-card" hidden>
+        <div class="card-h"><h3>Needs a look</h3><span>Excluded from every calculation above</span></div>
+        <div class="card-body" id="dataflag-body" style="font-size:12.5px"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h3>Separations this year</h3><span style="display:flex;align-items:center;gap:10px"><span id="reg-summary">—</span><button class="gh" type="button" id="reg-toggle">Show</button></span></div>
+        <div id="reg-wrap" hidden>
+          <table>
+            <thead><tr><th>Date</th><th>Employee</th><th>Division</th><th>Branch</th><th>Job title</th><th>Type</th><th>Reason</th><th>Counts against</th></tr></thead>
+            <tbody id="reg-rows"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+  </div>
+</div>
+
+<script type="module">
+import { requireAuth } from './auth.js';
+import { initShell, showToast } from './app.js';
+import { db } from './firebaseconfig.js';
+import {
+  collection, doc, getDoc, getDocs,
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const profile = await requireAuth();
+if (!profile) throw new Error('not authenticated');
+initShell('retention', profile);
+
+document.getElementById('header-date').textContent =
+  new Date().toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+// The real field-crew exclusion rule already used by Employees' headcount
+// report (employees.html) — reused verbatim so "field crew" means the
+// same thing everywhere in the app, not a second definition that can
+// quietly drift from the first.
+const HEADCOUNT_EXCLUDED_ROLE_KEYWORDS = [
+  'client rep', 'operations manager', 'branch manager', 'supervisor', 'office manager', 'hr manager',
+];
+function isExcludedFromStaffHeadcount(position) {
+  const p = (position || '').toLowerCase();
+  return HEADCOUNT_EXCLUDED_ROLE_KEYWORDS.some((k) => p.includes(k));
+}
+
+// Branch is read from division, matching how every other division-based
+// report in this app already groups employees (headcount, field audits,
+// Safety 2027) -- not a second, competing classification.
+const BRANCH_INFO = {
+  OC: { label: 'Orange County' }, LA: { label: 'Los Angeles' }, IE: { label: 'Inland Empire' },
+  Enhancements: { label: 'Enhancements' }, Trees: { label: 'Tree Care' },
+};
+const BRANCH_ORDER = ['OC', 'LA', 'IE', 'Enhancements', 'Trees'];
+function divisionToBranch(division) {
+  const d = (division || '');
+  if (d.startsWith('Maintenance OC')) return 'OC';
+  if (d.startsWith('Maintenance LA')) return 'LA';
+  if (d.startsWith('Maintenance IE')) return 'IE';
+  if (d.startsWith('Enhancement')) return 'Enhancements';
+  if (d.startsWith('Tree')) return 'Trees';
+  return null;
+}
+function isFieldEmployee(e) { return divisionToBranch(e.division) !== null && !isExcludedFromStaffHeadcount(e.position); }
+function isFieldTermination(t) { return divisionToBranch(t.division) !== null && !isExcludedFromStaffHeadcount(t.job_title); }
+// Per the real charter decks' "Crew retention: who counts" rule: only a
+// voluntary departure of field crew counts against a branch. HR-directed
+// terminations, layoffs, protected leave, and transfers never do --
+// transfers never even reach here, since a transfer keeps the employee
+// active under a new division rather than creating a termination record.
+function countsAgainst(t) { return t.separation_type === 'voluntary' && isFieldTermination(t) && !t.is_test; }
+
+function parseDateSafe(v) {
+  if (!v) return null;
+  const d = new Date(v + 'T12:00:00');
+  return isNaN(d) ? null : d;
+}
+
+let employees = [];
+let terminations = [];
+let flagged = [];
+
+async function loadData() {
+  const empSnap = await getDocs(collection(db, 'employees'));
+  employees = empSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => !e.is_test);
+
+  const termSnap = await getDocs(collection(db, 'terminations'));
+  const allTerms = termSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  terminations = [];
+  flagged = [];
+  allTerms.forEach((t) => {
+    const td = parseDateSafe(t.termination_date);
+    const hd = parseDateSafe(t.hire_date);
+    if (!td || (t.hire_date && !hd)) { flagged.push(t); return; }
+    terminations.push({ ...t, _termDate: td, _hireDate: hd });
+  });
+
+  populateYearSelect();
+  renderAll();
+}
+
+function populateYearSelect() {
+  const years = new Set([new Date().getFullYear()]);
+  terminations.forEach((t) => years.add(t._termDate.getFullYear()));
+  const sorted = [...years].sort((a, b) => b - a);
+  const sel = document.getElementById('ret-year');
+  const prev = sel.value;
+  sel.innerHTML = sorted.map((y) => `<option value="${y}">${y}</option>`).join('');
+  sel.value = sorted.includes(Number(prev)) ? prev : String(new Date().getFullYear());
+}
+document.getElementById('ret-year').addEventListener('change', renderAll);
+
+// Reconstructs who was active, field crew, as of Jan 1 of a given year.
+// Terminated employees use their real termination record (division/job
+// title denormalized at the time); still-active employees use their
+// CURRENT division -- a transfer earlier in the year isn't reflected
+// retroactively, which is the one approximation in this report.
+function activeFieldAsOfJan1(year) {
+  const cutoff = new Date(year, 0, 1, 12, 0, 0);
+  const stillActive = employees.filter((e) => {
+    if (e.status === 'terminated') return false;
+    const hd = parseDateSafe(e.hire_date);
+    return hd && hd <= cutoff && isFieldEmployee(e);
+  });
+  const laterTerminated = terminations.filter((t) => t._hireDate && t._hireDate <= cutoff && t._termDate > cutoff && isFieldTermination(t));
+  const byBranch = {};
+  BRANCH_ORDER.forEach((b) => { byBranch[b] = 0; });
+  stillActive.forEach((e) => { const b = divisionToBranch(e.division); if (b) byBranch[b]++; });
+  laterTerminated.forEach((t) => { const b = divisionToBranch(t.division); if (b) byBranch[b]++; });
+  return byBranch;
+}
+
+function yearStats(year) {
+  const roster = activeFieldAsOfJan1(year);
+  const termsThisYear = terminations.filter((t) => t._termDate.getFullYear() === year);
+  const byBranch = {};
+  BRANCH_ORDER.forEach((b) => { byBranch[b] = { sep: 0, vol: 0, invol: 0, counted: 0 }; });
+  let nonFieldCount = 0;
+  termsThisYear.forEach((t) => {
+    const b = divisionToBranch(t.division);
+    if (!b) { nonFieldCount++; return; }
+    byBranch[b].sep++;
+    if (t.separation_type === 'voluntary') byBranch[b].vol++; else byBranch[b].invol++;
+    if (countsAgainst(t)) byBranch[b].counted++;
+  });
+  return { roster, byBranch, nonFieldCount, termsThisYear };
+}
+
+function retentionPct(roster, counted) { return roster > 0 ? ((roster - counted) / roster) * 100 : null; }
+function band(pct) { if (pct === null) return 'dim'; return pct >= 90 ? 'ok' : pct >= 80 ? 'mid' : 'bad'; }
+
+function renderAll() {
+  const year = Number(document.getElementById('ret-year').value);
+  const stats = yearStats(year);
+  const totalRoster = BRANCH_ORDER.reduce((s, b) => s + stats.roster[b], 0);
+  const totalCounted = BRANCH_ORDER.reduce((s, b) => s + stats.byBranch[b].counted, 0);
+  const totalSep = BRANCH_ORDER.reduce((s, b) => s + stats.byBranch[b].sep, 0);
+  const totalExcluded = totalSep - totalCounted;
+  const companyPct = retentionPct(totalRoster, totalCounted);
+
+  document.getElementById('company-tiles').innerHTML = [
+    ['Starting field roster', totalRoster, null],
+    ['Separations', totalSep, null],
+    ['Counts against', totalCounted, null],
+    ['Excluded', totalExcluded, null],
+    ['Field retention', companyPct === null ? '—' : companyPct.toFixed(1) + '%', band(companyPct)],
+  ].map(([l, v, cls]) => `<div class="attn-tile"><div class="v${cls && cls !== 'dim' ? ' ' + (cls === 'ok' ? 'ok' : cls === 'bad' ? 'bad' : '') : ''}" ${cls === 'bad' ? 'style="color:var(--alertTx)"' : (cls === 'ok' ? 'style="color:var(--accentTx)"' : '')}>${v}</div><div class="k">${l}</div></div>`).join('');
+
+  // ---- year-over-year trend, last 5 years ----
+  const years = [];
+  for (let y = year; y > year - 5; y--) years.push(y);
+  document.getElementById('trend-head').innerHTML = '<th>Company field retention</th>' + years.map((y) => `<th style="text-align:right">${y}</th>`).join('');
+  document.getElementById('trend-row').innerHTML = '<td class="dim">% retained</td>' + years.map((y) => {
+    const s = yearStats(y);
+    const ros = BRANCH_ORDER.reduce((sum, b) => sum + s.roster[b], 0);
+    const cnt = BRANCH_ORDER.reduce((sum, b) => sum + s.byBranch[b].counted, 0);
+    const pct = retentionPct(ros, cnt);
+    const cls = band(pct);
+    return `<td class="mono" style="text-align:right"><span class="pill ${cls === 'dim' ? '' : cls}">${pct === null ? '—' : pct.toFixed(1) + '%'}</span></td>`;
+  }).join('');
+
+  // ---- by branch ----
+  const priorStats = yearStats(year - 1);
+  document.getElementById('branch-rows').innerHTML = BRANCH_ORDER.map((b) => {
+    const ros = stats.roster[b];
+    const d = stats.byBranch[b];
+    const pct = retentionPct(ros, d.counted);
+    const cls = band(pct);
+    const small = ros > 0 && ros < 10;
+    let avgNote = '';
+    if (small) {
+      const priorRos = priorStats.roster[b], priorD = priorStats.byBranch[b];
+      const priorPct = retentionPct(priorRos, priorD.counted);
+      const avgPct = (pct !== null && priorPct !== null) ? (pct + priorPct) / 2 : pct;
+      avgNote = `<div class="dim" style="font-size:10.5px;margin-top:3px">Fewer than 10 field crew — averaged with ${year - 1}: <b>${avgPct === null ? '—' : avgPct.toFixed(1) + '%'}</b></div>`;
+    }
+    return `<tr>
+      <td><b>${escapeHtml(BRANCH_INFO[b].label)}</b></td>
+      <td class="dim">${b}</td>
+      <td class="mono" style="text-align:right">${ros}</td>
+      <td class="mono" style="text-align:right">${d.sep}</td>
+      <td class="mono" style="text-align:right">${d.vol}</td>
+      <td class="mono" style="text-align:right">${d.invol}</td>
+      <td class="mono" style="text-align:right">${d.counted}</td>
+      <td><span class="pill ${cls === 'dim' ? '' : cls}">${pct === null ? '—' : pct.toFixed(1) + '%'}</span>${avgNote}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('nonfield-summary').innerHTML = `${stats.nonFieldCount} non-field / corporate separation${stats.nonFieldCount === 1 ? '' : 's'} in ${year} (office, admin, design, client-facing and management roles) — not counted toward any branch's field retention.`;
+
+  if (flagged.length) {
+    document.getElementById('dataflag-card').hidden = false;
+    document.getElementById('dataflag-body').innerHTML = flagged.map((t) => `<div style="padding:4px 0">${escapeHtml(t.emp_name || t.id)} — missing or unreadable termination/hire date</div>`).join('');
+  } else {
+    document.getElementById('dataflag-card').hidden = true;
+  }
+
+  document.getElementById('reg-summary').textContent = `${stats.termsThisYear.length} separations`;
+  document.getElementById('reg-rows').innerHTML = stats.termsThisYear.length ? stats.termsThisYear
+    .sort((a, b) => b._termDate - a._termDate)
+    .map((t) => {
+      const b = divisionToBranch(t.division);
+      return `<tr>
+        <td class="mono">${t._termDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
+        <td>${escapeHtml(t.emp_name || '—')}</td>
+        <td class="dim">${escapeHtml(t.division || '—')}</td>
+        <td class="mono dim">${b || 'Non-field'}</td>
+        <td class="dim">${escapeHtml(t.job_title || '—')}</td>
+        <td>${t.separation_type === 'involuntary' ? '<span class="pill bad">Involuntary</span>' : '<span class="pill ok">Voluntary</span>'}</td>
+        <td class="dim">${escapeHtml(t.reason || '—')}</td>
+        <td>${countsAgainst(t) ? '<span class="pill mid">Yes</span>' : '<span class="dim">No</span>'}</td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="8" class="dim">No separations recorded for this year.</td></tr>';
+}
+
+document.getElementById('reg-toggle').addEventListener('click', () => {
+  const wrap = document.getElementById('reg-wrap');
+  wrap.hidden = !wrap.hidden;
+  document.getElementById('reg-toggle').textContent = wrap.hidden ? 'Show' : 'Hide';
+});
+
+await loadData();
+</script>
+</body>
+</html>
