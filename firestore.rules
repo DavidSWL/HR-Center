@@ -442,7 +442,9 @@ service cloud.firestore {
       allow read: if isHrUser();
       allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data) && safety2027FilesOk(request.resource.data);
       allow update: if isHrUser() && isClean(request.resource.data) && safety2027FilesOk(request.resource.data);
-      allow delete: if false;
+      // Only a case marked is_test can ever be deleted -- a real case is
+      // append-only like every other safety record in this app.
+      allow delete: if isHrUser() && resource.data.get('is_test', false) == true;
     }
 
     // Tailgate log for the same Safety 2027 program -- kept separate from
@@ -451,7 +453,8 @@ service cloud.firestore {
       allow read: if isHrUser();
       allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
       allow update: if isHrUser() && isClean(request.resource.data);
-      allow delete: if false;
+      // Same is_test-only delete exception as safety2027_cases above.
+      allow delete: if isHrUser() && resource.data.get('is_test', false) == true;
     }
 
     // Field audits for the same Safety 2027 program -- kept separate from
@@ -460,7 +463,8 @@ service cloud.firestore {
       allow read: if isHrUser();
       allow create: if isHrUser() && isClean(request.resource.data) && stamped(request.resource.data);
       allow update: if isHrUser() && isClean(request.resource.data);
-      allow delete: if false;
+      // Same is_test-only delete exception as safety2027_cases above.
+      allow delete: if isHrUser() && resource.data.get('is_test', false) == true;
     }
 
     // Per-manager, per-quarter crew count and hard-stop flag for the
