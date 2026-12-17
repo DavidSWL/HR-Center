@@ -1251,10 +1251,12 @@ function renderRefusalModal() {
     const key = cb.dataset.key;
     if (c.refusal_checks && c.refusal_checks[key]) cb.checked = true;
   });
-  setUpSignaturePad('ref-sig-pad', 'ref-sig-clear');
-  setUpSignaturePad('ref-sup-sig-pad', 'ref-sup-sig-clear');
-  setUpSignaturePad('ref-witness-sig-pad', 'ref-witness-sig-clear');
-  statements.forEach((s, i) => setUpSignaturePad(`ref-initial-${i}-pad`, `ref-initial-${i}-clear`));
+  requestAnimationFrame(() => {
+    setUpSignaturePad('ref-sig-pad', 'ref-sig-clear');
+    setUpSignaturePad('ref-sup-sig-pad', 'ref-sup-sig-clear');
+    setUpSignaturePad('ref-witness-sig-pad', 'ref-witness-sig-clear');
+    statements.forEach((s, i) => setUpSignaturePad(`ref-initial-${i}-pad`, `ref-initial-${i}-clear`));
+  });
 
   document.getElementById('refusal-cancel').addEventListener('click', () => { document.getElementById('refusal-overlay').hidden = true; });
   document.getElementById('refusal-save').addEventListener('click', async () => {
@@ -1463,16 +1465,16 @@ async function buildFillablePdf(c) {
   ensureSpace(80);
   const notesField = form.createTextField('vp_notes');
   notesField.enableMultiline();
-  notesField.setFontSize(10);
   notesField.addToPage(page, { x: M, y: y - 70, width: PW - 2 * M, height: 74, borderWidth: 0.6 });
+  notesField.setFontSize(10);
   y -= 86;
   ensureSpace(32);
   const sigField = form.createTextField('vp_signature');
-  sigField.setFontSize(10);
   sigField.addToPage(page, { x: M, y: y - 18, width: 220, height: 20, borderWidth: 0.6 });
+  sigField.setFontSize(10);
   const dateField = form.createTextField('vp_date');
-  dateField.setFontSize(10);
   dateField.addToPage(page, { x: M + 240, y: y - 18, width: 150, height: 20, borderWidth: 0.6 });
+  dateField.setFontSize(10);
   text('SIGNATURE', M, y - 28, { size: 8, font: bold, color: rgb(0.35, 0.35, 0.35) });
   text('DATE', M + 240, y - 28, { size: 8, font: bold, color: rgb(0.35, 0.35, 0.35) });
 
@@ -2032,7 +2034,22 @@ const MGR_INFO = {
   MaintOpsOC: { name: 'Alfredo Rosas', title: 'Maintenance Operations Manager (OC)', type: 'dollar', maxQuarterly: 750 },
   MaintOpsLA: { name: 'Jesus Carrillo', title: 'Maintenance Operations Manager (LA)', type: 'dollar', maxQuarterly: 750 },
 };
-const MGR_ORDER = ['OC', 'LA', 'IE', 'Enhancements', 'Trees', 'MaintOpsOC', 'MaintOpsLA'];
+const MGR_ORDER = ['OC', 'MaintOpsOC', 'LA', 'MaintOpsLA', 'IE', 'Enhancements', 'Trees'];
+// Branch manager + that branch's Maintenance Ops manager belong together on
+// screen, not interleaved by rank — same branch, same conversation.
+const MGR_BRANCH_GROUPS = [['OC', 'MaintOpsOC'], ['LA', 'MaintOpsLA'], ['IE'], ['Enhancements'], ['Trees']];
+function groupMgrRanking(ranked) {
+  const byKey = {};
+  ranked.forEach((m) => { byKey[m.key] = m; });
+  const groups = MGR_BRANCH_GROUPS.map((keys) => keys.map((k) => byKey[k]).filter(Boolean)).filter((g) => g.length);
+  groups.sort((a, b) => {
+    const maxA = Math.max(...a.map((m) => m.n)), maxB = Math.max(...b.map((m) => m.n));
+    if (maxB !== maxA) return maxB - maxA;
+    const costA = a.reduce((s, m) => s + m.cost, 0), costB = b.reduce((s, m) => s + m.cost, 0);
+    return costB - costA;
+  });
+  return groups.flat();
+}
 
 function daysBetween(a, b) { return Math.round((new Date(b) - new Date(a)) / 86400000); }
 function quarterOf(dateStr) {
@@ -2507,9 +2524,10 @@ function renderData2026() {
   });
   const ranked26 = MGR_ORDER.map((k) => ({ key: k, ...MGR_INFO[k], ...(byMgr26[k] || { n: 0, cost: 0 }) })).sort((a, b) => b.n - a.n || b.cost - a.cost);
   const worstN26 = ranked26[0]?.n || 0;
-  document.getElementById('data-rank26-rows').innerHTML = ranked26.map((m, i) => {
+  const fewestN26 = ranked26[ranked26.length - 1]?.n || 0;
+  document.getElementById('data-rank26-rows').innerHTML = groupMgrRanking(ranked26).map((m, i) => {
     const note = m.n === worstN26 && worstN26 > 0 ? 'Most incidents in 2026 — worth a closer look'
-      : i === ranked26.length - 1 ? 'Fewest incidents in 2026' : '';
+      : m.n === fewestN26 ? 'Fewest incidents in 2026' : '';
     return `<tr><td class="mono">${i + 1}</td><td><b>${escapeHtml(m.name)}</b><div class="dim" style="font-size:11px">${escapeHtml(m.title)}</div></td><td class="mono" style="text-align:right">${m.n}</td><td class="mono" style="text-align:right">$${Math.round(m.cost).toLocaleString()}</td><td class="dim">${note}</td></tr>`;
   }).join('');
 
@@ -2589,10 +2607,11 @@ function renderData2027() {
   nonHazard27.forEach((c) => { if (!c.manager) return; byMgr27[c.manager] = byMgr27[c.manager] || { n: 0, cost: 0 }; byMgr27[c.manager].n++; byMgr27[c.manager].cost += (c.cost || 0); });
   const ranked27 = MGR_ORDER.map((k) => ({ key: k, ...MGR_INFO[k], ...(byMgr27[MGR_INFO[k].name] || { n: 0, cost: 0 }) })).sort((a, b) => b.n - a.n || b.cost - a.cost);
   const worstN27 = ranked27[0]?.n || 0;
-  document.getElementById('data-rank27-rows').innerHTML = ranked27.map((m, i) => {
+  const lowestN27 = ranked27[ranked27.length - 1]?.n || 0;
+  document.getElementById('data-rank27-rows').innerHTML = groupMgrRanking(ranked27).map((m, i) => {
     const note = m.n === 0 ? 'No incidents this year'
       : m.n === worstN27 && worstN27 >= 4 ? 'Highest incident count — worth a conversation'
-      : i === ranked27.length - 1 ? 'Lowest incident count' : '';
+      : m.n === lowestN27 ? 'Lowest incident count' : '';
     return `<tr><td class="mono">${i + 1}</td><td><b>${escapeHtml(m.name)}</b><div class="dim" style="font-size:11px">${escapeHtml(m.title)}</div></td><td class="mono" style="text-align:right">${m.n}</td><td class="mono" style="text-align:right">$${Math.round(m.cost).toLocaleString()}</td><td class="dim">${note}</td></tr>`;
   }).join('');
 
