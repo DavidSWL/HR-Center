@@ -386,6 +386,22 @@
           <div class="card-h"><h3>Score detail</h3><span></span></div>
           <div class="card-body">
             <select class="f-in" id="dash-detail-mgr" style="margin-bottom:14px"></select>
+            <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:16px">
+              <div style="position:relative;width:110px;height:110px;flex:none">
+                <svg width="110" height="110" style="transform:rotate(-90deg)">
+                  <circle cx="55" cy="55" r="47" fill="none" stroke="var(--line)" stroke-width="10"></circle>
+                  <circle id="dash-ring-fg" cx="55" cy="55" r="47" fill="none" stroke="var(--accentTx)" stroke-width="10" stroke-linecap="round" stroke-dasharray="295" stroke-dashoffset="295"></circle>
+                </svg>
+                <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+                  <b id="dash-ring-score" style="font-size:22px">—</b>
+                  <span class="dim" style="font-size:10px">of 100</span>
+                </div>
+              </div>
+              <div>
+                <span class="pill" id="dash-ring-band" style="font-size:12px"></span>
+                <div id="dash-ring-bonus" style="margin-top:10px;font-size:12.5px"></div>
+              </div>
+            </div>
             <div class="card" style="overflow:hidden;margin-bottom:12px;background:var(--bg)">
               <div class="card-h" style="background:var(--oregon)"><h3 style="color:#fff">Prevention</h3><span id="dash-prev-tot" style="color:#fff"></span></div>
               <div id="dash-prev-rows"></div>
@@ -2035,20 +2051,42 @@ const MGR_INFO = {
   MaintOpsLA: { name: 'Jesus Carrillo', title: 'Maintenance Operations Manager (LA)', type: 'dollar', maxQuarterly: 750 },
 };
 const MGR_ORDER = ['OC', 'MaintOpsOC', 'LA', 'MaintOpsLA', 'IE', 'Enhancements', 'Trees'];
-// Branch manager + that branch's Maintenance Ops manager belong together on
-// screen, not interleaved by rank — same branch, same conversation.
-const MGR_BRANCH_GROUPS = [['OC', 'MaintOpsOC'], ['LA', 'MaintOpsLA'], ['IE'], ['Enhancements'], ['Trees']];
-function groupMgrRanking(ranked) {
+// A branch manager and that branch's Maintenance Ops manager work hand in
+// hand and share one combined result everywhere a manager shows up on
+// screen — one pooled score, one combined ranking row, one settings row.
+// IE/Enhancements/Trees have no counterpart, so their "group" is just them.
+const MGR_GROUPS = [
+  { key: 'OC', members: ['OC', 'MaintOpsOC'] },
+  { key: 'LA', members: ['LA', 'MaintOpsLA'] },
+  { key: 'IE', members: ['IE'] },
+  { key: 'Enhancements', members: ['Enhancements'] },
+  { key: 'Trees', members: ['Trees'] },
+];
+function groupByKey(key) { return MGR_GROUPS.find((g) => g.key === key); }
+function groupMemberNames(group) { return group.members.map((k) => MGR_INFO[k].name); }
+function groupLabel(group) { return group.members.map((k) => MGR_INFO[k].name).join(' & '); }
+function groupTitleLabel(group) { return group.members.map((k) => MGR_INFO[k].title).join(' & '); }
+// One payout line per member of the group — a 2-member group has a branch
+// manager (feeds Health Score points) and a Maintenance Ops manager (an
+// actual quarterly dollar tier), on the SAME pooled score.
+function groupBonusLines(score, group) {
+  return group.members.map((k) => {
+    const info = MGR_INFO[k];
+    const bonus = bonusSoFar(score, k);
+    return { name: info.name, title: info.title, label: info.type === 'branch' ? 'Health Score points' : 'Bonus so far', text: bonus.text, sub: bonus.sub };
+  });
+}
+function combineMgrRanking(ranked) {
   const byKey = {};
   ranked.forEach((m) => { byKey[m.key] = m; });
-  const groups = MGR_BRANCH_GROUPS.map((keys) => keys.map((k) => byKey[k]).filter(Boolean)).filter((g) => g.length);
-  groups.sort((a, b) => {
-    const maxA = Math.max(...a.map((m) => m.n)), maxB = Math.max(...b.map((m) => m.n));
-    if (maxB !== maxA) return maxB - maxA;
-    const costA = a.reduce((s, m) => s + m.cost, 0), costB = b.reduce((s, m) => s + m.cost, 0);
-    return costB - costA;
+  const combined = MGR_GROUPS.map((group) => {
+    const members = group.members.map((k) => byKey[k]).filter(Boolean);
+    const n = members.reduce((s, m) => s + m.n, 0);
+    const cost = members.reduce((s, m) => s + m.cost, 0);
+    return { key: group.key, name: groupLabel(group), title: groupTitleLabel(group), n, cost };
   });
-  return groups.flat();
+  combined.sort((a, b) => b.n - a.n || b.cost - a.cost);
+  return combined;
 }
 
 function daysBetween(a, b) { return Math.round((new Date(b) - new Date(a)) / 86400000); }
@@ -2087,19 +2125,24 @@ async function saveMgrQSetting(mgrKey, qStr, patch) {
 
 // Every line below is computed from the Incident, Tailgate and Audit
 // tabs -- nothing here is hand-typed, per the owner's own mock.
-function scoreManagerQuarter(mgrKey, qStr) {
-  const mgrName_ = MGR_INFO[mgrKey].name;
-  const setting = mgrQSetting(mgrKey, qStr);
+// groupKey selects a MGR_GROUPS entry — for a 2-member group (a branch
+// manager + that branch's Maintenance Ops manager) their incidents,
+// tailgates and audits are pooled into one shared score, since they work
+// the same branch hand in hand.
+function scoreManagerQuarter(groupKey, qStr) {
+  const group = groupByKey(groupKey);
+  const names = groupMemberNames(group);
+  const setting = mgrQSetting(groupKey, qStr);
   const crews = Math.max(1, Number(setting.crew_count) || 1);
 
   // Test entries (is_test) never count toward anyone's score or any
   // report — excluded at the source here, before anything is computed.
-  const myCases = cases.filter((c) => c.manager === mgrName_ && inQuarter(c.occurred, qStr) && !c.is_test);
+  const myCases = cases.filter((c) => names.includes(c.manager) && inQuarter(c.occurred, qStr) && !c.is_test);
   const nonHazard = myCases.filter((c) => !isHazardType(c.type));
   const hazardOnly = myCases.filter((c) => isHazardType(c.type));
   const hazardAndNearMiss = myCases.filter((c) => isHazardType(c.type) || c.type === 'Near miss');
-  const myTailgates = tailgates.filter((t) => t.manager === mgrName_ && inQuarter(t.date, qStr) && !t.is_test);
-  const myAudits = audits.filter((a) => a.manager === mgrName_ && inQuarter(a.date, qStr) && !a.is_test);
+  const myTailgates = tailgates.filter((t) => names.includes(t.manager) && inQuarter(t.date, qStr) && !t.is_test);
+  const myAudits = audits.filter((a) => names.includes(a.manager) && inQuarter(a.date, qStr) && !a.is_test);
 
   // ---- Prevention (60) ----
   const tgRequired = crews * 3 * 2;
@@ -2173,7 +2216,7 @@ function scoreManagerQuarter(mgrKey, qStr) {
   const postTotal = postRows.reduce((s, r) => s + r[2], 0);
   const hardStop = !!setting.hard_stop;
   const score = hardStop ? 0 : prevTotal + postTotal;
-  return { mgrKey, prevRows, postRows, prevTotal, postTotal, score, hardStop, crews };
+  return { groupKey, prevRows, postRows, prevTotal, postTotal, score, hardStop, crews };
 }
 
 function scoreBand(score) {
@@ -2214,29 +2257,28 @@ function renderDashboard() {
   }
   const qStr = sel.value || availableQuarters()[0];
 
-  const scores = MGR_ORDER.map((k) => scoreManagerQuarter(k, qStr));
+  const scores = MGR_GROUPS.map((g) => scoreManagerQuarter(g.key, qStr));
   document.getElementById('dash-rows').innerHTML = scores.map((s) => {
-    const info = MGR_INFO[s.mgrKey];
+    const group = groupByKey(s.groupKey);
     const band = s.hardStop ? { cls: 'bad', text: 'Hard stop · 0' } : scoreBand(s.score);
-    const bonus = bonusSoFar(s.score, s.mgrKey);
+    const bonusLines = groupBonusLines(s.score, group);
     return `<tr>
-      <td><b>${escapeHtml(info.name)}</b></td>
-      <td class="dim">${escapeHtml(info.title)}</td>
+      <td><b>${escapeHtml(groupLabel(group))}</b></td>
+      <td class="dim">${escapeHtml(groupTitleLabel(group))}</td>
       <td class="mono" style="text-align:right">${s.prevTotal} / 60</td>
       <td class="mono" style="text-align:right">${s.postTotal} / 40</td>
       <td class="mono" style="text-align:right"><b>${s.score}</b> / 100</td>
       <td><span class="pill ${band.cls}">${band.text}</span></td>
-      <td class="mono" style="text-align:right">${bonus.text}<div class="dim" style="font-size:10.5px">${bonus.sub}</div></td>
+      <td class="mono" style="text-align:right">${bonusLines.map((b) => `<div style="margin-bottom:4px">${escapeHtml(b.text)}<div class="dim" style="font-size:10.5px">${escapeHtml(b.name)} — ${escapeHtml(b.sub)}</div></div>`).join('')}</td>
     </tr>`;
   }).join('');
 
-  document.getElementById('dash-settings-rows').innerHTML = MGR_ORDER.map((k) => {
-    const info = MGR_INFO[k];
-    const setting = mgrQSetting(k, qStr);
+  document.getElementById('dash-settings-rows').innerHTML = MGR_GROUPS.map((g) => {
+    const setting = mgrQSetting(g.key, qStr);
     return `<tr>
-      <td><b>${escapeHtml(info.name)}</b></td>
-      <td><input class="f-in dash-crews" data-mgr="${k}" type="number" min="1" value="${setting.crew_count ?? 1}" style="width:70px"></td>
-      <td><label style="display:flex;align-items:center;gap:8px;font-size:12.5px"><input type="checkbox" class="dash-hardstop" data-mgr="${k}" ${setting.hard_stop ? 'checked' : ''}> Hard stop this quarter</label></td>
+      <td><b>${escapeHtml(groupLabel(g))}</b><div class="dim" style="font-size:11px">${escapeHtml(groupTitleLabel(g))}</div></td>
+      <td><input class="f-in dash-crews" data-mgr="${g.key}" type="number" min="1" value="${setting.crew_count ?? 1}" style="width:70px"></td>
+      <td><label style="display:flex;align-items:center;gap:8px;font-size:12.5px"><input type="checkbox" class="dash-hardstop" data-mgr="${g.key}" ${setting.hard_stop ? 'checked' : ''}> Hard stop this quarter</label></td>
     </tr>`;
   }).join('');
   document.querySelectorAll('.dash-crews').forEach((inp) => {
@@ -2256,39 +2298,53 @@ function renderDashboard() {
 
   const detailSel = document.getElementById('dash-detail-mgr');
   const prevDetailVal = detailSel.value;
-  detailSel.innerHTML = MGR_ORDER.map((k) => `<option value="${k}">${escapeHtml(MGR_INFO[k].name)} — ${escapeHtml(MGR_INFO[k].title)}</option>`).join('');
-  detailSel.value = MGR_ORDER.includes(prevDetailVal) ? prevDetailVal : MGR_ORDER[0];
+  const groupKeys = MGR_GROUPS.map((g) => g.key);
+  detailSel.innerHTML = MGR_GROUPS.map((g) => `<option value="${g.key}">${escapeHtml(groupLabel(g))} — ${escapeHtml(groupTitleLabel(g))}</option>`).join('');
+  detailSel.value = groupKeys.includes(prevDetailVal) ? prevDetailVal : groupKeys[0];
   renderDashDetail();
 }
 document.getElementById('dash-quarter').addEventListener('change', renderDashboard);
 document.getElementById('dash-detail-mgr').addEventListener('change', renderDashDetail);
 
+const DASH_RING_CIRC = 295;
 function renderDashDetail() {
-  const mgrKey = document.getElementById('dash-detail-mgr').value;
+  const groupKey = document.getElementById('dash-detail-mgr').value;
   const qStr = document.getElementById('dash-quarter').value;
-  if (!mgrKey || !qStr) return;
-  const s = scoreManagerQuarter(mgrKey, qStr);
+  if (!groupKey || !qStr) return;
+  const group = groupByKey(groupKey);
+  const s = scoreManagerQuarter(groupKey, qStr);
   const rowHtml = (r) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 16px;border-top:1px solid var(--line);font-size:12.5px"><div><div>${escapeHtml(r[0])}</div><div class="dim" style="font-size:11px">↳ ${escapeHtml(String(r[1]))}</div></div><div class="mono" style="white-space:nowrap">${r[2]} <span class="dim">/ ${r[3]}</span></div></div>`;
   document.getElementById('dash-prev-rows').innerHTML = s.prevRows.map(rowHtml).join('');
   document.getElementById('dash-post-rows').innerHTML = s.postRows.map(rowHtml).join('');
   document.getElementById('dash-prev-tot').textContent = `${s.prevTotal} / 60`;
   document.getElementById('dash-post-tot').textContent = `${s.postTotal} / 40`;
+
+  const band = s.hardStop ? { cls: 'bad', text: 'Hard stop · 0' } : scoreBand(s.score);
+  const ringColor = band.cls === 'ok' ? 'var(--accentTx)' : band.cls === 'bad' ? 'var(--alertTx)' : '#9A7C1E';
+  const ring = document.getElementById('dash-ring-fg');
+  ring.style.strokeDashoffset = String(DASH_RING_CIRC - (DASH_RING_CIRC * s.score / 100));
+  ring.setAttribute('stroke', ringColor);
+  document.getElementById('dash-ring-score').textContent = s.score;
+  const bandEl = document.getElementById('dash-ring-band');
+  bandEl.className = 'pill ' + band.cls;
+  bandEl.textContent = band.text;
+  document.getElementById('dash-ring-bonus').innerHTML = groupBonusLines(s.score, group).map((b) => `<div style="margin-bottom:6px"><b>${escapeHtml(b.text)}</b> <span class="dim">${escapeHtml(b.label)}</span><div class="dim" style="font-size:11px">${escapeHtml(b.name)} — ${escapeHtml(b.sub)}</div></div>`).join('');
 }
 
 // ---- Scorecard print / PDF export ----
-function scorecardDocHtml(mgrKey, qStr) {
-  const info = MGR_INFO[mgrKey];
-  const s = scoreManagerQuarter(mgrKey, qStr);
+function scorecardDocHtml(groupKey, qStr) {
+  const group = groupByKey(groupKey);
+  const s = scoreManagerQuarter(groupKey, qStr);
   const band = s.hardStop ? { cls: 'bad', text: 'Hard stop · 0' } : scoreBand(s.score);
-  const bonus = bonusSoFar(s.score, mgrKey);
+  const bonusLines = groupBonusLines(s.score, group);
   const rowsHtml = (rows) => rows.map((r) => `<div class="form-cell" style="display:flex;justify-content:space-between;gap:10px"><span>${escapeHtml(r[0])} <span style="color:#777">— ${escapeHtml(String(r[1]))}</span></span><b>${r[2]} / ${r[3]}</b></div>`).join('');
   return `
     <div class="form-doc-inner">
       <div class="form-head"><img src="${LOGO_DATA_URL}" alt="SouthWest Landscape"><div class="wordmark">SouthWest<br>Landscape</div></div>
       <h1 class="form-title">Quarterly Safety Scorecard — ${escapeHtml(qStr)}</h1>
       <div class="form-grid c2">
-        <div class="form-cell"><b>Manager</b>${escapeHtml(info.name)}</div>
-        <div class="form-cell"><b>Title</b>${escapeHtml(info.title)}</div>
+        <div class="form-cell"><b>Manager</b>${escapeHtml(groupLabel(group))}</div>
+        <div class="form-cell"><b>Title</b>${escapeHtml(groupTitleLabel(group))}</div>
       </div>
       <div class="form-section">Prevention — ${s.prevTotal} / 60</div>
       ${rowsHtml(s.prevRows)}
@@ -2298,7 +2354,10 @@ function scorecardDocHtml(mgrKey, qStr) {
       <div class="form-grid c3">
         <div class="form-cell"><b>Score</b>${s.score} / 100</div>
         <div class="form-cell"><b>Band</b>${escapeHtml(band.text)}</div>
-        <div class="form-cell"><b>${info.type === 'branch' ? 'Health Score points' : 'Bonus so far'}</b>${escapeHtml(bonus.text)}</div>
+      </div>
+      <div class="form-section">Payout</div>
+      <div class="form-grid c2">
+        ${bonusLines.map((b) => `<div class="form-cell"><b>${escapeHtml(b.label)} — ${escapeHtml(b.name)}</b>${escapeHtml(b.text)}</div>`).join('')}
       </div>
     </div>
   `;
@@ -2310,11 +2369,11 @@ document.getElementById('view-scorecard-btn').addEventListener('click', () => {
   sheet.scrollIntoView({ behavior: 'smooth' });
 });
 
-async function buildScorecardPdf(mgrKey, qStr) {
-  const info = MGR_INFO[mgrKey];
-  const s = scoreManagerQuarter(mgrKey, qStr);
+async function buildScorecardPdf(groupKey, qStr) {
+  const group = groupByKey(groupKey);
+  const s = scoreManagerQuarter(groupKey, qStr);
   const band = s.hardStop ? { text: 'Hard stop · 0' } : scoreBand(s.score);
-  const bonus = bonusSoFar(s.score, mgrKey);
+  const bonusLines = groupBonusLines(s.score, group);
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const pdf = await PDFDocument.create();
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -2342,7 +2401,7 @@ async function buildScorecardPdf(mgrKey, qStr) {
   y -= logoH + 12;
   text(`Quarterly Safety Scorecard — ${qStr}`, M, y, { size: 16, font: bold });
   y -= 18;
-  text(`${info.name} — ${info.title}`, M, y, { size: 11, font: reg });
+  text(`${groupLabel(group)} — ${groupTitleLabel(group)}`, M, y, { size: 11, font: reg });
   y -= 22;
 
   sectionHeader(`PREVENTION — ${s.prevTotal} / 60`);
@@ -2355,21 +2414,25 @@ async function buildScorecardPdf(mgrKey, qStr) {
   text(`SCORE: ${s.score} / 100`, M, y, { size: 13, font: bold });
   y -= 18;
   text(`Band: ${band.text}`, M, y, { size: 10.5, font: reg });
-  y -= 16;
-  text(`${info.type === 'branch' ? 'Health Score points' : 'Bonus so far'}: ${bonus.text}`, M, y, { size: 10.5, font: reg });
+  y -= 18;
+  bonusLines.forEach((b) => {
+    ensureSpace(16);
+    text(`${b.label} (${b.name}): ${b.text}`, M, y, { size: 10.5, font: reg });
+    y -= 16;
+  });
 
   return pdf.save();
 }
 document.getElementById('download-scorecard-btn').addEventListener('click', async () => {
-  const mgrKey = document.getElementById('dash-detail-mgr').value;
+  const groupKey = document.getElementById('dash-detail-mgr').value;
   const qStr = document.getElementById('dash-quarter').value;
   try {
-    const bytes = await buildScorecardPdf(mgrKey, qStr);
+    const bytes = await buildScorecardPdf(groupKey, qStr);
     const blob = new Blob([bytes], { type: 'application/pdf' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Safety Scorecard - ${MGR_INFO[mgrKey].name} - ${qStr}.pdf`;
+    a.download = `Safety Scorecard - ${groupLabel(groupByKey(groupKey))} - ${qStr}.pdf`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     showToast('Scorecard PDF downloaded.');
@@ -2486,6 +2549,11 @@ const REG_2026 = [
 const DIV_TO_MGR = { 'Maintenance OC': 'OC', 'Maintenance LA': 'LA', 'Maintenance IE': 'IE', 'Tree': 'Trees', 'Enhancement': 'Enhancements' };
 const REFUSED_LABEL_26 = { refused: 'Refused', refused_no_form: 'Refused — no form on file' };
 
+function typeCountsLabel(types) {
+  const counts = {};
+  types.forEach((t) => { counts[t] = (counts[t] || 0) + 1; });
+  return Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${n} ${t}`).join(', ');
+}
 function setKpiTiles(elId, tiles) {
   const el = document.getElementById(elId);
   el.style.gridTemplateColumns = `repeat(${tiles.length}, 1fr)`;
@@ -2522,10 +2590,11 @@ function renderData2026() {
     byMgr26[key].n++;
     byMgr26[key].cost += (r[7] || 0);
   });
-  const ranked26 = MGR_ORDER.map((k) => ({ key: k, ...MGR_INFO[k], ...(byMgr26[k] || { n: 0, cost: 0 }) })).sort((a, b) => b.n - a.n || b.cost - a.cost);
-  const worstN26 = ranked26[0]?.n || 0;
-  const fewestN26 = ranked26[ranked26.length - 1]?.n || 0;
-  document.getElementById('data-rank26-rows').innerHTML = groupMgrRanking(ranked26).map((m, i) => {
+  const ranked26 = MGR_ORDER.map((k) => ({ key: k, ...MGR_INFO[k], ...(byMgr26[k] || { n: 0, cost: 0 }) }));
+  const combined26 = combineMgrRanking(ranked26);
+  const worstN26 = combined26[0]?.n || 0;
+  const fewestN26 = combined26[combined26.length - 1]?.n || 0;
+  document.getElementById('data-rank26-rows').innerHTML = combined26.map((m, i) => {
     const note = m.n === worstN26 && worstN26 > 0 ? 'Most incidents in 2026 — worth a closer look'
       : m.n === fewestN26 ? 'Fewest incidents in 2026' : '';
     return `<tr><td class="mono">${i + 1}</td><td><b>${escapeHtml(m.name)}</b><div class="dim" style="font-size:11px">${escapeHtml(m.title)}</div></td><td class="mono" style="text-align:right">${m.n}</td><td class="mono" style="text-align:right">$${Math.round(m.cost).toLocaleString()}</td><td class="dim">${note}</td></tr>`;
@@ -2543,7 +2612,7 @@ function renderData2026() {
   REG_2026.forEach((r) => { const name = r[1]; if (!name) return; byEmp26[name] = byEmp26[name] || []; byEmp26[name].push(r[2]); });
   const repeats26 = Object.entries(byEmp26).filter(([, types]) => types.length >= 2).sort((a, b) => b[1].length - a[1].length);
   document.getElementById('data-repeat26-rows').innerHTML = repeats26.length
-    ? repeats26.map(([name, types]) => `<tr><td>${escapeHtml(name)}</td><td class="mono" style="text-align:right">${types.length}</td><td class="dim">${escapeHtml(types.join(', '))}</td></tr>`).join('')
+    ? repeats26.map(([name, types]) => `<tr><td>${escapeHtml(name)}</td><td class="mono" style="text-align:right">${types.length}</td><td class="dim">${escapeHtml(typeCountsLabel(types))}</td></tr>`).join('')
     : '<tr><td colspan="3" class="dim">No repeat employees found.</td></tr>';
 
   document.getElementById('data-reg26-summary').textContent = `${REG_2026.length} incidents · $${Math.round(cost26).toLocaleString()} on file (${pending} pending a cost)`;
@@ -2605,10 +2674,11 @@ function renderData2027() {
 
   const byMgr27 = {};
   nonHazard27.forEach((c) => { if (!c.manager) return; byMgr27[c.manager] = byMgr27[c.manager] || { n: 0, cost: 0 }; byMgr27[c.manager].n++; byMgr27[c.manager].cost += (c.cost || 0); });
-  const ranked27 = MGR_ORDER.map((k) => ({ key: k, ...MGR_INFO[k], ...(byMgr27[MGR_INFO[k].name] || { n: 0, cost: 0 }) })).sort((a, b) => b.n - a.n || b.cost - a.cost);
-  const worstN27 = ranked27[0]?.n || 0;
-  const lowestN27 = ranked27[ranked27.length - 1]?.n || 0;
-  document.getElementById('data-rank27-rows').innerHTML = groupMgrRanking(ranked27).map((m, i) => {
+  const ranked27 = MGR_ORDER.map((k) => ({ key: k, ...MGR_INFO[k], ...(byMgr27[MGR_INFO[k].name] || { n: 0, cost: 0 }) }));
+  const combined27 = combineMgrRanking(ranked27);
+  const worstN27 = combined27[0]?.n || 0;
+  const lowestN27 = combined27[combined27.length - 1]?.n || 0;
+  document.getElementById('data-rank27-rows').innerHTML = combined27.map((m, i) => {
     const note = m.n === 0 ? 'No incidents this year'
       : m.n === worstN27 && worstN27 >= 4 ? 'Highest incident count — worth a conversation'
       : m.n === lowestN27 ? 'Lowest incident count' : '';
@@ -2627,7 +2697,7 @@ function renderData2027() {
   nonHazard27.forEach((c) => { if (!c.emp_name) return; byEmp27[c.emp_name] = byEmp27[c.emp_name] || []; byEmp27[c.emp_name].push(c.type); });
   const repeats27 = Object.entries(byEmp27).filter(([, types]) => types.length >= 2).sort((a, b) => b[1].length - a[1].length);
   document.getElementById('data-repeat27-rows').innerHTML = repeats27.length
-    ? repeats27.map(([name, types]) => `<tr><td>${escapeHtml(name)}</td><td class="mono" style="text-align:right">${types.length}</td><td class="dim">${escapeHtml(types.join(', '))}</td></tr>`).join('')
+    ? repeats27.map(([name, types]) => `<tr><td>${escapeHtml(name)}</td><td class="mono" style="text-align:right">${types.length}</td><td class="dim">${escapeHtml(typeCountsLabel(types))}</td></tr>`).join('')
     : '<tr><td colspan="3" class="dim">No employee appears in more than one 2027 incident yet.</td></tr>';
 
   document.getElementById('data-reg27-summary').textContent = total27 ? `${total27} incidents · $${Math.round(cost27).toLocaleString()} total` : 'No 2027 incidents logged yet';
