@@ -287,6 +287,11 @@ select.f-in{
 .modal-body select.f-in,.card-body select.f-in{
   background-image:url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2369705F' stroke-width='1.6'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
 }
+/* The open option list is a native browser popup that doesn't always
+   pick up the select's own dark background — set it explicitly so
+   option text (which inherits color from the select) stays readable
+   against it, instead of pale text on the browser's own light popup. */
+select.f-in option{background-color:var(--bg);color:var(--text)}
 .frow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .frow[hidden]{display:none}
 .field{margin-bottom:14px}
