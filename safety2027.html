@@ -91,7 +91,7 @@
             <button class="gh" type="button" id="edit-intake-btn">Edit report</button>
             <button class="gh" type="button" id="view-doc-btn">View / print report</button>
             <button class="gh" type="button" id="download-vp-pdf-btn">Download PDF for VP</button>
-            <button class="gh no-print" type="button" id="refusal-link-btn" hidden>Open medical refusal form</button>
+            <button class="gh no-print" type="button" id="refusal-link-btn" hidden>Medical treatment refusal</button>
           </div>
         </div>
 
@@ -187,8 +187,11 @@
               <input class="f-in" id="tg-topic">
               <span class="dim" style="font-size:11px">Fills in from the 2027 schedule once date and division are set — still yours to edit.</span>
             </div>
-            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin:12px 0 14px">
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin:12px 0 8px">
               <input type="checkbox" id="tg-signin"> Sign-in sheet on file
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:14px">
+              <input type="checkbox" id="tg-test"> This is a test entry — won't count toward anyone's score or appear in any report
             </label>
             <button class="gh solid" type="button" id="tg-save-btn">Log tailgate</button>
           </div>
@@ -330,6 +333,9 @@
                 </div>
               </div>
 
+              <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:14px">
+                <input type="checkbox" id="au-test"> This is a test entry — won't count toward anyone's score or appear in any report
+              </label>
               <button type="submit" class="gh solid">Log audit</button>
             </form>
           </div>
@@ -499,7 +505,11 @@
           <option value="refused">Refused</option>
         </select>
       </div>
-      <div class="frow" id="in-refusal-note" hidden><div class="field dim" style="font-size:12px">Marking this refused means you'll need to complete the real Medical Treatment Refusal acknowledgment (with her initials and signature) in Document generator — a shortcut to it appears on this case once saved.</div></div>
+      <div class="frow" id="in-refusal-note" hidden><div class="field dim" style="font-size:12px">Marking this refused means you'll need to complete the Medical Treatment Refusal acknowledgment (initials and signature) — a button for it appears on this case once saved.</div></div>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;margin-top:10px">
+        <input type="checkbox" id="in-test" style="margin-top:2px">
+        <span>This is a test entry — won't count toward anyone's score or appear in any report</span>
+      </label>
     </div>
     <div class="modal-actions">
       <button class="gh" type="button" id="intake-cancel">Cancel</button>
@@ -543,6 +553,22 @@
       <button class="gh" type="button" id="hazard-fixed-cancel">Cancel</button>
       <button class="gh solid" type="button" id="hazard-fixed-save">Save &amp; close</button>
     </div>
+  </div>
+</div>
+
+<!-- MEDICAL TREATMENT REFUSAL MODAL — matches the real bilingual SWL form
+     in Document generator exactly, filled in right here instead of
+     sending HR to another page. -->
+<div class="modal-overlay no-print" id="refusal-overlay" hidden>
+  <div class="modal" style="width:700px;max-height:88vh;overflow-y:auto">
+    <div class="modal-h">
+      <h3 id="refusal-modal-title">Medical Treatment Refusal</h3>
+      <span style="display:flex;align-items:center;gap:10px">
+        <select class="f-in" id="ref-lang" style="padding:4px 8px;font-size:12px"><option value="en">English</option><option value="es">Español</option></select>
+        <button class="modal-close" type="button" id="refusal-close">&times;</button>
+      </span>
+    </div>
+    <div class="modal-body" id="refusal-body"></div>
   </div>
 </div>
 
@@ -658,7 +684,7 @@ function renderHazardRows() {
   tbody.innerHTML = rows.length ? rows.map((c) => `
     <tr style="cursor:pointer" onclick="window.__openCase('${c.id}')">
       <td class="mono">${fmtDT(c.occurred)}</td>
-      <td>${escapeHtml(c.nature || c.description || '')}</td>
+      <td>${escapeHtml(c.nature || c.description || '')}${c.is_test ? ' <span class="pill mid">TEST</span>' : ''}</td>
       <td class="mono dim">${escapeHtml(employeeDivision(c))}</td>
       <td class="dim">${escapeHtml(mgrName(c.manager))}</td>
       <td><span class="pill ${c.closed_at ? 'ok' : (c.hazard_fixed_date ? 'ok' : 'mid')}">${caseStage(c)}</span></td>
@@ -683,7 +709,7 @@ function renderCaseList() {
       <td class="mono">${c.occurred ? fmtDT(c.occurred) : '—'}</td>
       <td>${escapeHtml(c.emp_name || '')}</td>
       <td class="dim">${escapeHtml(mgrName(c.manager))}</td>
-      <td>${escapeHtml(c.type || '')}</td>
+      <td>${escapeHtml(c.type || '')}${c.is_test ? ' <span class="pill mid">TEST</span>' : ''}</td>
       <td><span class="pill ${c.closed_at ? 'ok' : 'mid'}">${caseStage(c)}</span></td>
       <td>${c.closed_at ? '<span class="pill ok">Closed</span>' : '<span class="dim">Open</span>'}</td>
     </tr>
@@ -740,6 +766,7 @@ function openIntakeModal(fresh) {
   document.getElementById('in-description').value = c.description || '';
   document.getElementById('in-cost').value = c.cost != null ? c.cost : '';
   document.getElementById('in-treatment').value = c.treatment || 'treated';
+  document.getElementById('in-test').checked = !!c.is_test;
   updateIntakeFieldsForType();
   document.getElementById('intake-overlay').hidden = false;
 }
@@ -764,6 +791,7 @@ document.getElementById('intake-save').addEventListener('click', async () => {
     description: document.getElementById('in-description').value.trim(),
     cost: document.getElementById('in-cost').value ? Number(document.getElementById('in-cost').value) : null,
     treatment: hazard ? null : document.getElementById('in-treatment').value,
+    is_test: document.getElementById('in-test').checked,
   };
   try {
     if (currentCase && currentCase.id) {
@@ -1048,9 +1076,11 @@ function renderCaseView() {
   document.getElementById('training-card').hidden = hazard;
   document.getElementById('follow-card').hidden = hazard;
   document.getElementById('download-vp-pdf-btn').hidden = hazard;
-  document.getElementById('refusal-link-btn').hidden = hazard || c.treatment !== 'refused';
+  const refusalBtn = document.getElementById('refusal-link-btn');
+  refusalBtn.hidden = hazard || c.treatment !== 'refused';
+  refusalBtn.textContent = c.refusal_doc_id ? `Medical treatment refusal — ${c.refusal_doc_signed ? 'signed' : 'saved, not yet signed'}` : 'Medical treatment refusal — not started';
 
-  document.getElementById('d1-pill').textContent = c.late_report ? 'Reported late (>24h)' : (c.occurred ? 'Reported on time' : '');
+  document.getElementById('d1-pill').textContent = (c.is_test ? 'TEST ENTRY — excluded from scoring · ' : '') + (c.late_report ? 'Reported late (>24h)' : (c.occurred ? 'Reported on time' : ''));
   document.getElementById('intake-summary').innerHTML = [
     ['Type', c.type || '—'], ['Employee', c.emp_name || '—'], ['EE ID', c.ee_id || '—'],
     ['Manager', mgrName(c.manager)], [hazard ? 'Hazard observed' : 'Nature / body part', c.nature || '—'],
@@ -1115,11 +1145,161 @@ function renderCaseView() {
   ].map(([l, v]) => `<div class="field"><label class="f-lab">${l}</label><div style="font-size:13px">${escapeHtml(String(v))}</div></div>`).join('');
 }
 
-document.getElementById('refusal-link-btn').addEventListener('click', () => {
+// ---- Medical Treatment Refusal — in-page popup, same bilingual content
+// as Document generator's real refusal form, saved to the same
+// training_documents collection so it still shows up in Documents.
+const REFUSAL_STATEMENTS_EN = [
+  'I reported this injury/illness to my supervisor, and SouthWest Landscape offered to send me for medical treatment at the company’s designated clinic (or after-hours care) at no cost to me.',
+  'I am choosing to decline medical treatment at this time. This is my own voluntary decision.',
+  'I understand that I may change my mind and request medical treatment at any time, and that I should notify my supervisor or HR immediately if my symptoms continue, return, or get worse.',
+  'I understand that declining treatment today does NOT waive, limit, or affect my rights under California workers’ compensation law in any way.',
+  'I understand that HR or my supervisor will follow up with me within 24-48 hours to check on my condition.',
+];
+const REFUSAL_STATEMENTS_ES = [
+  'Reporté esta lesión/enfermedad a mi supervisor, y SouthWest Landscape me ofreció enviarme a recibir tratamiento médico en la clínica designada por la compañía (o atención fuera de horario) sin costo para mí.',
+  'Estoy decidiendo rechazar el tratamiento médico en este momento. Esta es mi propia decisión voluntaria.',
+  'Entiendo que puedo cambiar de opinión y pedir tratamiento médico en cualquier momento, y que debo avisar a mi supervisor o a Recursos Humanos inmediatamente si mis síntomas continúan, regresan, o empeoran.',
+  'Entiendo que rechazar el tratamiento hoy NO renuncia, limita, ni afecta mis derechos bajo la ley de compensación de trabajadores de California de ninguna manera.',
+  'Entiendo que Recursos Humanos o mi supervisor me contactará dentro de 24-48 horas para preguntar sobre mi condición.',
+];
+
+function renderRefusalModal() {
   const c = currentCase || {};
-  const params = new URLSearchParams({ open: 'refusal' });
-  window.location.href = `docgen.html?${params.toString()}`;
+  const lang = document.getElementById('ref-lang').value;
+  const isEs = lang === 'es';
+  const statements = isEs ? REFUSAL_STATEMENTS_ES : REFUSAL_STATEMENTS_EN;
+  document.getElementById('refusal-modal-title').textContent = isEs ? 'Reconocimiento de Rechazo de Tratamiento Médico' : 'Medical Treatment Refusal';
+
+  document.getElementById('refusal-body').innerHTML = `
+    <p class="dim" style="font-size:11.5px;margin:0 0 12px">${isEs
+      ? 'Complete cuando un empleado rechace la oferta de tratamiento médico después de reportar una lesión o enfermedad de trabajo.'
+      : 'Complete when an employee declines an offer of medical treatment after a reported work injury or illness.'}</p>
+    <div class="frow">
+      <div class="field"><label class="f-lab">${isEs ? 'Nombre del Empleado' : 'Employee Name'}</label><input class="f-in" id="ref-emp-name" value="${escapeHtml(c.emp_name || '')}"></div>
+      <div class="field"><label class="f-lab">${isEs ? 'Fecha' : 'Date'}</label><input class="f-in" id="ref-date" type="date" value="${new Date().toISOString().slice(0, 10)}"></div>
+    </div>
+    <div class="frow">
+      <div class="field"><label class="f-lab">${isEs ? 'Supervisor / Mayordomo' : 'Supervisor / Foreman'}</label><input class="f-in" id="ref-supervisor" value="${escapeHtml(mgrName(c.manager))}"></div>
+      <div class="field"><label class="f-lab">${isEs ? 'Fecha/Hora del Incidente' : 'Date/Time of Incident'}</label><input class="f-in" id="ref-incident-datetime" value="${escapeHtml(c.occurred ? fmtDT(c.occurred) : '')}"></div>
+    </div>
+    <div class="field"><label class="f-lab">${isEs ? 'Lugar / Sitio de Trabajo' : 'Location / Job Site'}</label><input class="f-in" id="ref-location"></div>
+    <div class="field"><label class="f-lab">${isEs ? 'Descripción de la Lesión o los Síntomas' : 'Description of Injury or Symptoms'}</label><textarea class="f-in" id="ref-description" rows="3">${escapeHtml(c.description || '')}</textarea></div>
+
+    <div class="field"><label class="f-lab">${isEs ? 'Reconocimiento del Empleado — lea cada declaración y ponga sus iniciales' : 'Employee Acknowledgment — read each statement and initial'}</label></div>
+    ${statements.map((s, i) => `
+      <div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:10px;border:1px solid var(--edge)">
+        <label style="flex:1;min-width:260px;font-size:12.5px;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" class="ref-check" data-key="statement-${i}" style="margin-top:3px"> <span>${escapeHtml(s)}</span></label>
+        <span style="display:flex;flex-direction:column;align-items:center;gap:4px">
+          <span class="dim" style="font-size:10.5px">${isEs ? 'Iniciales' : 'Initials'}</span>
+          <span style="display:inline-block;border:1px solid #999;background:#fafafa;width:80px;height:34px">
+            <canvas id="ref-initial-${i}-pad" style="width:100%;height:100%;display:block;cursor:crosshair;touch-action:none"></canvas>
+          </span>
+          <button type="button" class="gh" id="ref-initial-${i}-clear" style="padding:2px 8px;font-size:10px">${isEs ? 'Borrar' : 'Clear'}</button>
+        </span>
+      </div>
+    `).join('')}
+
+    <div class="field"><label class="f-lab">${isEs ? 'Firma Electrónica del Empleado' : 'Employee Electronic Signature'}</label>
+      <div style="border:1px solid var(--edge);background:#fafafa;margin-bottom:6px"><canvas id="ref-sig-pad" style="width:100%;height:90px;display:block;cursor:crosshair;touch-action:none"></canvas></div>
+      <button type="button" class="gh" id="ref-sig-clear">${isEs ? 'Borrar firma' : 'Clear signature'}</button>
+    </div>
+    <div class="field"><label class="f-lab">${isEs ? 'Firma Electrónica del Supervisor o Representante de RH' : 'Supervisor or HR Representative Electronic Signature'}</label>
+      <div style="border:1px solid var(--edge);background:#fafafa;margin-bottom:6px"><canvas id="ref-sup-sig-pad" style="width:100%;height:90px;display:block;cursor:crosshair;touch-action:none"></canvas></div>
+      <button type="button" class="gh" id="ref-sup-sig-clear">${isEs ? 'Borrar firma' : 'Clear signature'}</button>
+    </div>
+    <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;margin-bottom:14px">
+      <input type="checkbox" class="ref-check" data-key="declined_to_sign" style="margin-top:3px">
+      <span>${isEs ? 'El empleado se negó a firmar. Las declaraciones anteriores fueron leídas al empleado en un idioma que entiende, en presencia del testigo indicado abajo.' : 'Employee declined to sign. The statements above were read to the employee in a language they understand, in the presence of the witness below.'}</span>
+    </label>
+    <div class="field"><label class="f-lab">${isEs ? 'Firma Electrónica del Testigo' : 'Witness Electronic Signature'}</label>
+      <div style="border:1px solid var(--edge);background:#fafafa;margin-bottom:6px"><canvas id="ref-witness-sig-pad" style="width:100%;height:90px;display:block;cursor:crosshair;touch-action:none"></canvas></div>
+      <button type="button" class="gh" id="ref-witness-sig-clear">${isEs ? 'Borrar firma' : 'Clear signature'}</button>
+    </div>
+    <div class="frow">
+      <div class="field"><label class="f-lab">${isEs ? 'Nombre del Testigo (en letra de molde)' : 'Witness Printed Name'}</label><input class="f-in" id="ref-witness-name"></div>
+      <div class="field"><label class="f-lab">${isEs ? 'Puesto del Testigo' : 'Witness Title'}</label><input class="f-in" id="ref-witness-title"></div>
+    </div>
+    <div class="field"><label class="f-lab">${isEs ? 'Fecha' : 'Date'}</label><input class="f-in" id="ref-witness-date" type="date"></div>
+    <div class="dim" style="font-size:11px;margin-bottom:14px">${isEs
+      ? 'Este formulario documenta únicamente la decisión voluntaria del empleado. No es una renuncia ni liberación de ningún tipo.'
+      : 'This form documents the employee’s voluntary decision only. It is not a release or waiver of any kind.'}</div>
+    <div class="modal-actions" style="padding:0">
+      <button class="gh" type="button" id="refusal-cancel">${isEs ? 'Cancelar' : 'Cancel'}</button>
+      <button class="gh solid" type="button" id="refusal-save">${isEs ? 'Guardar' : 'Save'}</button>
+    </div>
+  `;
+
+  document.querySelectorAll('#refusal-body .ref-check').forEach((cb) => {
+    const key = cb.dataset.key;
+    if (c.refusal_checks && c.refusal_checks[key]) cb.checked = true;
+  });
+  setUpSignaturePad('ref-sig-pad', 'ref-sig-clear');
+  setUpSignaturePad('ref-sup-sig-pad', 'ref-sup-sig-clear');
+  setUpSignaturePad('ref-witness-sig-pad', 'ref-witness-sig-clear');
+  statements.forEach((s, i) => setUpSignaturePad(`ref-initial-${i}-pad`, `ref-initial-${i}-clear`));
+
+  document.getElementById('refusal-cancel').addEventListener('click', () => { document.getElementById('refusal-overlay').hidden = true; });
+  document.getElementById('refusal-save').addEventListener('click', async () => {
+    const empName = document.getElementById('ref-emp-name').value.trim();
+    if (!empName) { showToast('Employee name is required.', 'error'); return; }
+    const checks = {};
+    document.querySelectorAll('#refusal-body .ref-check').forEach((cb) => { checks[cb.dataset.key] = cb.checked; });
+    const initials = {};
+    statements.forEach((s, i) => {
+      const padState = sigPads[`ref-initial-${i}-pad`];
+      if (padState && padState.hasStroke) initials[`statement-${i}`] = document.getElementById(`ref-initial-${i}-pad`).toDataURL('image/png');
+    });
+    const empSigState = sigPads['ref-sig-pad'];
+    const supState = sigPads['ref-sup-sig-pad'];
+    const witnessState = sigPads['ref-witness-sig-pad'];
+    const signed = !!(empSigState && empSigState.hasStroke);
+    const data = {
+      content_type: 'refusal', category: 'safety', status: signed ? 'signed' : 'pending_signature',
+      title: `Medical Treatment Refusal — ${empName} (${fmtDateOnly(document.getElementById('ref-date').value)})`,
+      emp_name: empName,
+      date: document.getElementById('ref-date').value,
+      incident_datetime: document.getElementById('ref-incident-datetime').value.trim(),
+      supervisor: document.getElementById('ref-supervisor').value.trim(),
+      location: document.getElementById('ref-location').value.trim(),
+      description: document.getElementById('ref-description').value.trim(),
+      checks, initials, lang,
+      signature_data_url: signed ? document.getElementById('ref-sig-pad').toDataURL('image/png') : null,
+      supervisor_signature_data_url: supState && supState.hasStroke ? document.getElementById('ref-sup-sig-pad').toDataURL('image/png') : null,
+      witness_name: document.getElementById('ref-witness-name').value.trim(),
+      witness_title: document.getElementById('ref-witness-title').value.trim(),
+      witness_date: document.getElementById('ref-witness-date').value,
+      witness_signature_data_url: witnessState && witnessState.hasStroke ? document.getElementById('ref-witness-sig-pad').toDataURL('image/png') : null,
+      linked_safety2027_case_id: currentCase.id,
+      signed_by: profile.uid, signed_at: serverTimestamp(),
+      entered_by: profile.uid, entered_at: serverTimestamp(),
+    };
+    try {
+      const docRef = currentCase.refusal_doc_id ? doc(db, 'training_documents', currentCase.refusal_doc_id) : doc(collection(db, 'training_documents'));
+      await setDoc(docRef, data, { merge: true });
+      const caseUpdate = { refusal_doc_id: docRef.id, refusal_doc_signed: signed, refusal_checks: checks };
+      await setDoc(doc(db, 'safety2027_cases', currentCase.id), caseUpdate, { merge: true });
+      currentCase = { ...currentCase, ...caseUpdate };
+      await addDoc(collection(db, 'activity'), {
+        module: 'safety2027', item: `Medical Treatment Refusal saved — ${empName}`,
+        entered_by: profile.uid, entered_at: serverTimestamp(),
+      });
+      document.getElementById('refusal-overlay').hidden = true;
+      renderCaseView();
+      showToast('Saved — it also shows up in Documents.');
+    } catch (err) {
+      console.error(err);
+      showToast('Could not save — ' + err.message, 'error');
+    }
+  });
+}
+
+document.getElementById('refusal-link-btn').addEventListener('click', () => {
+  document.getElementById('ref-lang').value = (currentCase || {}).refusal_lang || 'en';
+  renderRefusalModal();
+  document.getElementById('refusal-overlay').hidden = false;
 });
+document.getElementById('refusal-close').addEventListener('click', () => { document.getElementById('refusal-overlay').hidden = true; });
+document.getElementById('ref-lang').addEventListener('change', renderRefusalModal);
 
 // ---- printable document (Parts 1-4) ----
 function docSheetHtml() {
@@ -1387,7 +1567,7 @@ function renderTailgateLog() {
   document.getElementById('tg-rows').innerHTML = tailgates.length ? tailgates.map((t) => `
     <tr>
       <td class="mono">${fmtDateOnly(t.date)}</td>
-      <td>${escapeHtml(t.topic || '')}</td>
+      <td>${escapeHtml(t.topic || '')}${t.is_test ? ' <span class="pill mid">TEST</span>' : ''}</td>
       <td class="mono dim">${escapeHtml(t.division || 'All')}</td>
       <td class="dim">${escapeHtml(t.manager || '—')}</td>
       <td>${t.sign_in_sheet ? '<span class="pill ok">On file</span>' : '<span class="pill bad">Missing</span>'}</td>
@@ -1481,6 +1661,7 @@ document.getElementById('tg-save-btn').addEventListener('click', async () => {
       division: document.getElementById('tg-division').value,
       manager: document.getElementById('tg-manager').value,
       sign_in_sheet: document.getElementById('tg-signin').checked,
+      is_test: document.getElementById('tg-test').checked,
       entered_by: profile.uid,
       entered_at: serverTimestamp(),
     });
@@ -1490,6 +1671,7 @@ document.getElementById('tg-save-btn').addEventListener('click', async () => {
     });
     document.getElementById('tg-topic').value = '';
     document.getElementById('tg-signin').checked = false;
+    document.getElementById('tg-test').checked = false;
     document.getElementById('tg-window-warning').hidden = true;
     showToast('Tailgate logged.');
     await loadTailgates();
@@ -1679,7 +1861,7 @@ function renderAuditLog() {
         <td class="dim">${escapeHtml(a.manager || '')}</td>
         <td class="dim">${escapeHtml(a.auditor_name || '')}</td>
         <td class="mono">${rate === null ? '—' : Math.round(rate * 100) + '%'}</td>
-        <td>${resultPill}</td>
+        <td>${resultPill}${a.is_test ? ' <span class="pill mid">TEST</span>' : ''}</td>
         <td class="mono">${findingCount}</td>
       </tr>
     `;
@@ -1757,6 +1939,7 @@ document.getElementById('audit-form').addEventListener('submit', async (e) => {
       work_stopped_detail: document.getElementById('au-stopped').value === 'yes' ? document.getElementById('au-stopped-detail').value.trim() : '',
       findings: findingsOut,
       overall_result: document.getElementById('au-result').value,
+      is_test: document.getElementById('au-test').checked,
       entered_by: profile.uid, entered_at: serverTimestamp(),
     });
 
@@ -1787,14 +1970,20 @@ document.getElementById('au-date').value = new Date().toISOString().slice(0, 10)
 // Formula is verbatim from the owner's own reference mock
 // (e525209b-safety-2027-mock.html's calc()) -- the actual source for
 // the "Prevention 60 + After an incident 40" categories, not a guess.
+// Quarterly dollar amounts and the Branch Health Score formula are taken
+// verbatim from the real 2027 charter/incentive decks (Branch Manager,
+// Enhancements Manager, Tree Care Ops Manager, Maintenance Ops Manager),
+// not estimated.
 const MGR_INFO = {
   OC: { name: 'Jim Cunningham', title: 'Branch Manager (OC)', type: 'branch' },
   LA: { name: 'Yocelin Reynoso Prado', title: 'Branch Manager (LA)', type: 'branch' },
   IE: { name: 'Todd Shaw', title: 'Branch Manager (IE)', type: 'branch' },
-  Enhancements: { name: 'Ricardo Gonzalez', title: 'Enhancement Manager', type: 'dollar' },
-  Trees: { name: 'Luis Espino', title: 'Tree Care Ops Manager', type: 'dollar' },
+  Enhancements: { name: 'Ricardo Gonzalez', title: 'Enhancement Manager', type: 'dollar', maxQuarterly: 1000 },
+  Trees: { name: 'Luis Espino', title: 'Tree Care Ops Manager', type: 'dollar', maxQuarterly: 1000 },
+  MaintOpsOC: { name: 'Alfredo Rosas', title: 'Maintenance Operations Manager (OC)', type: 'dollar', maxQuarterly: 750 },
+  MaintOpsLA: { name: 'Jesus Carrillo', title: 'Maintenance Operations Manager (LA)', type: 'dollar', maxQuarterly: 750 },
 };
-const MGR_ORDER = ['OC', 'LA', 'IE', 'Enhancements', 'Trees'];
+const MGR_ORDER = ['OC', 'LA', 'IE', 'Enhancements', 'Trees', 'MaintOpsOC', 'MaintOpsLA'];
 
 function daysBetween(a, b) { return Math.round((new Date(b) - new Date(a)) / 86400000); }
 function quarterOf(dateStr) {
@@ -1837,12 +2026,14 @@ function scoreManagerQuarter(mgrKey, qStr) {
   const setting = mgrQSetting(mgrKey, qStr);
   const crews = Math.max(1, Number(setting.crew_count) || 1);
 
-  const myCases = cases.filter((c) => c.manager === mgrName_ && inQuarter(c.occurred, qStr));
+  // Test entries (is_test) never count toward anyone's score or any
+  // report — excluded at the source here, before anything is computed.
+  const myCases = cases.filter((c) => c.manager === mgrName_ && inQuarter(c.occurred, qStr) && !c.is_test);
   const nonHazard = myCases.filter((c) => !isHazardType(c.type));
   const hazardOnly = myCases.filter((c) => isHazardType(c.type));
   const hazardAndNearMiss = myCases.filter((c) => isHazardType(c.type) || c.type === 'Near miss');
-  const myTailgates = tailgates.filter((t) => t.manager === mgrName_ && inQuarter(t.date, qStr));
-  const myAudits = audits.filter((a) => a.manager === mgrName_ && inQuarter(a.date, qStr));
+  const myTailgates = tailgates.filter((t) => t.manager === mgrName_ && inQuarter(t.date, qStr) && !t.is_test);
+  const myAudits = audits.filter((a) => a.manager === mgrName_ && inQuarter(a.date, qStr) && !a.is_test);
 
   // ---- Prevention (60) ----
   const tgRequired = crews * 3 * 2;
@@ -1925,12 +2116,22 @@ function scoreBand(score) {
   return { cls: 'bad', text: 'Below · <80' };
 }
 // Branch managers' score only ever feeds Health Score POINTS (× 0.30);
-// payroll turns that into a dollar figure. Only the two dollar-tier
-// managers have an actual bonus amount to show here.
-function bonusSoFar(score, type) {
-  if (type === 'branch') return { text: `${(score * 0.30).toFixed(1)} / 30 pts`, sub: 'Health Score points — payroll sets the $ from this' };
-  const amt = score >= 90 ? 1000 : score >= 80 ? Math.round(score / 89 * 1000) : 0;
-  return { text: `$${amt.toLocaleString()}`, sub: score >= 90 ? 'Full $1,000 tier' : score >= 80 ? 'Partial tier (example proration)' : '$0 tier' };
+// payroll turns that into a dollar figure using sales/retention/margin
+// data this app doesn't track. The four other managers' safety score
+// pays an actual quarterly dollar amount directly, per their own real
+// tier table.
+function bonusSoFar(score, mgrKey) {
+  const info = MGR_INFO[mgrKey];
+  if (info.type === 'branch') {
+    return { text: `${(score * 0.30).toFixed(1)} / 30 pts`, sub: 'Safety\u2019s share of the Branch Health Score — payroll adds sales, crew retention, margin and contract retention, then sets the $ from the full 100-point score' };
+  }
+  // 90-100 = 100%, 80-89 = 75%, 70-79 = 50%, below 70 (or a hard stop,
+  // already scored 0 upstream) = 0% — the real per-quarter table, not
+  // an interpolation.
+  const share = score >= 90 ? 1 : score >= 80 ? 0.75 : score >= 70 ? 0.50 : 0;
+  const amt = Math.round(info.maxQuarterly * share);
+  const shareLabel = share === 1 ? '100% — full tier' : share === 0.75 ? '75% tier' : share === 0.50 ? '50% tier' : '0% — below 70 or a hard stop';
+  return { text: `$${amt.toLocaleString()}`, sub: `${shareLabel} of $${info.maxQuarterly.toLocaleString()}/quarter` };
 }
 
 function availableQuarters() {
@@ -1951,7 +2152,7 @@ function renderDashboard() {
   document.getElementById('dash-rows').innerHTML = scores.map((s) => {
     const info = MGR_INFO[s.mgrKey];
     const band = s.hardStop ? { cls: 'bad', text: 'Hard stop · 0' } : scoreBand(s.score);
-    const bonus = bonusSoFar(s.score, info.type);
+    const bonus = bonusSoFar(s.score, s.mgrKey);
     return `<tr>
       <td><b>${escapeHtml(info.name)}</b></td>
       <td class="dim">${escapeHtml(info.title)}</td>
@@ -2013,7 +2214,7 @@ function scorecardDocHtml(mgrKey, qStr) {
   const info = MGR_INFO[mgrKey];
   const s = scoreManagerQuarter(mgrKey, qStr);
   const band = s.hardStop ? { cls: 'bad', text: 'Hard stop · 0' } : scoreBand(s.score);
-  const bonus = bonusSoFar(s.score, info.type);
+  const bonus = bonusSoFar(s.score, mgrKey);
   const rowsHtml = (rows) => rows.map((r) => `<div class="form-cell" style="display:flex;justify-content:space-between;gap:10px"><span>${escapeHtml(r[0])} <span style="color:#777">— ${escapeHtml(String(r[1]))}</span></span><b>${r[2]} / ${r[3]}</b></div>`).join('');
   return `
     <div class="form-doc-inner">
@@ -2047,7 +2248,7 @@ async function buildScorecardPdf(mgrKey, qStr) {
   const info = MGR_INFO[mgrKey];
   const s = scoreManagerQuarter(mgrKey, qStr);
   const band = s.hardStop ? { text: 'Hard stop · 0' } : scoreBand(s.score);
-  const bonus = bonusSoFar(s.score, info.type);
+  const bonus = bonusSoFar(s.score, mgrKey);
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const pdf = await PDFDocument.create();
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -2287,7 +2488,7 @@ function renderData2026() {
 }
 
 function renderData2027() {
-  const nonHazard27 = cases.filter((c) => !isHazardType(c.type) && c.occurred && c.occurred.slice(0, 4) === '2027');
+  const nonHazard27 = cases.filter((c) => !isHazardType(c.type) && c.occurred && c.occurred.slice(0, 4) === '2027' && !c.is_test);
   const total27 = nonHazard27.length;
   const known27 = nonHazard27.filter((c) => c.cost != null);
   const cost27 = known27.reduce((s, c) => s + c.cost, 0);
