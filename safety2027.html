@@ -32,6 +32,21 @@
 .issuebar{display:grid;grid-template-columns:1fr 2fr auto;gap:8px;align-items:center;padding:6px 16px;font-size:12.5px}
 .issuebar .trk{height:8px;background:var(--panel);border-radius:4px;overflow:hidden}
 .issuebar .trk i{display:block;height:100%;background:var(--accent)}
+/* Case-stage progress tracker, straight from the original mock's "pipe" —
+   never actually built into the real app until now. */
+.pipe{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.pstep{flex:1;min-width:120px;background:var(--panel);border:1px solid var(--line);padding:9px 12px}
+.pstep .n{font-size:9.5px;font-weight:700;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
+.pstep .t{font-size:12.5px;font-weight:600;margin-top:2px}
+.pstep .s{font-size:10.5px;margin-top:4px;font-weight:600}
+.pstep.done{border-color:var(--accent);background:var(--bg)}
+.pstep.done .s{color:var(--accentTx)}
+.pstep.wait .s{color:var(--faint)}
+.pstep.active{border-color:#9A7C1E;animation:pstep-pulse 2s ease-in-out infinite}
+.main[data-theme="dark"] .pstep.active{border-color:#C9A63E}
+.pstep.active .s{color:#9A7C1E}
+.main[data-theme="dark"] .pstep.active .s{color:#C9A63E}
+@keyframes pstep-pulse{0%,100%{box-shadow:0 0 0 0 rgba(154,124,30,.35)}50%{box-shadow:0 0 0 4px rgba(154,124,30,0)}}
 </style>
 </head>
 <body>
@@ -83,6 +98,8 @@
 
       <div id="case-view" class="no-print" hidden>
         <button class="gh" type="button" id="back-to-list-btn" style="margin-bottom:14px">&larr; Back to cases</button>
+
+        <div class="pipe no-print" id="case-pipe"></div>
 
         <div class="card" style="margin-bottom:16px">
           <div class="card-h"><h3>1 &middot; Report, with the employee</h3><span id="d1-pill"></span></div>
@@ -1103,9 +1120,40 @@ document.getElementById('delete-test-case-btn').addEventListener('click', async 
 });
 
 // ---- render the whole case view ----
+// Stage tracker across the top of a case — same 5 stages caseStage() uses
+// for the list view's pill, just laid out as a row instead of one label.
+// Hazards skip it entirely: their own flow (Report -> Fixed) doesn't map
+// onto VP approval/retraining/follow-up at all.
+const CASE_PIPELINE_STEPS = ['Report', 'HR + Mgr review', 'VP approval', 'Retraining', '30-day follow-up'];
+function casePipelineDoneFlags(c) {
+  return [
+    true, // Report -- done the moment a case exists
+    !!(c.review_completed_at || c.root_cause),
+    !!c.vp_uploaded,
+    !!c.training_date,
+    !!(c.follow_na || c.follow_done),
+  ];
+}
+function renderCasePipeline(c) {
+  const wrap = document.getElementById('case-pipe');
+  if (isHazardType(c.type)) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+  const done = casePipelineDoneFlags(c);
+  const closed = !!c.closed_at;
+  const activeIndex = closed ? -1 : done.findIndex((d) => !d);
+  wrap.innerHTML = CASE_PIPELINE_STEPS.map((label, i) => {
+    const isDone = closed || done[i];
+    const isActive = !closed && i === activeIndex;
+    const cls = isDone ? 'done' : (isActive ? 'active' : 'wait');
+    const status = isDone ? '✓ Done' : (isActive ? '● In progress' : '○ Pending');
+    return `<div class="pstep ${cls}"><div class="n">Stage ${i + 1}</div><div class="t">${escapeHtml(label)}</div><div class="s">${status}</div></div>`;
+  }).join('');
+}
+
 function renderCaseView() {
   const c = currentCase || {};
   const hazard = isHazardType(c.type);
+  renderCasePipeline(c);
 
   document.getElementById('hazard-fixed-card').hidden = !hazard;
   document.getElementById('review-card').hidden = hazard;
@@ -1510,7 +1558,7 @@ document.getElementById('download-vp-pdf-btn').addEventListener('click', async (
     const safe = (s) => (s || 'Unknown').replace(/[\\/:*?"<>|]/g, '-');
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Incident Report - ${safe(c.emp_name)} - ${safe(c.occurred ? c.occurred.slice(0, 10) : '')}.pdf`;
+    a.download = `${safe(c.emp_name)} - ${safe(c.type)} - ${safe(c.occurred ? c.occurred.slice(0, 10) : '')} - ${safe(employeeDivision(c))}.pdf`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     showToast('PDF downloaded — send it to the VP of Operations.');
