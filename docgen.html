@@ -1178,7 +1178,12 @@ function renderTermRows() {
       <td class="mono dim">${escapeHtml(r.division || '—')}</td>
       <td class="mono dim">${escapeHtml(r.location || '—')}</td>
       <td>${escapeHtml(r.reason || '—')}</td>
-      <td>${r.separation_type === 'involuntary' ? '<span class="pill bad">Involuntary</span>' : '<span class="pill ok">Voluntary</span>'}</td>
+      <td onclick="event.stopPropagation()">
+        <select class="inp septype-select-row" data-id="${r.id}" style="height:32px;font-size:12.5px">
+          <option value="voluntary" ${(r.separation_type || 'voluntary') === 'voluntary' ? 'selected' : ''}>Voluntary</option>
+          <option value="involuntary" ${r.separation_type === 'involuntary' ? 'selected' : ''}>Involuntary</option>
+        </select>
+      </td>
       <td onclick="event.stopPropagation()">
         <select class="inp rehire-select-row" data-id="${r.id}" style="height:32px;font-size:12.5px">
           <option value="yes" ${(r.rehire_eligible || 'maybe') === 'yes' ? 'selected' : ''}>Yes</option>
@@ -1222,6 +1227,29 @@ function renderTermRows() {
       } catch (err) {
         console.error(err);
         showToast('Could not save — ' + err.message, 'error');
+      }
+    });
+  });
+  // A separation type is sometimes entered wrong (or auto-guessed wrong
+  // on import) and needs a correction later — keep the employees record
+  // (used by headcount/profile) in sync with the correction too.
+  document.querySelectorAll('.septype-select-row').forEach((sel) => {
+    sel.addEventListener('change', async () => {
+      const rec = terminations.find((r) => r.id === sel.dataset.id);
+      if (!rec) return;
+      try {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'terminations', rec.id), { separation_type: sel.value, entered_by: profile.uid });
+        if (rec.emp_id) {
+          batch.update(doc(db, 'employees', rec.emp_id), { separation_type: sel.value, entered_by: profile.uid, updated_at: serverTimestamp() });
+        }
+        await batch.commit();
+        rec.separation_type = sel.value;
+        showToast('Separation type updated.');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not save — ' + err.message, 'error');
+        renderTermRows();
       }
     });
   });

@@ -759,7 +759,12 @@ function openEdit(id) {
   document.getElementById('is-test').checked = !!emp.is_test;
   document.getElementById('terminate-btn').hidden = emp.status === 'terminated';
   document.getElementById('reactivate-btn').hidden = emp.status !== 'terminated';
-  document.getElementById('terminate-section').hidden = true;
+  // Already-terminated: show the separation fields pre-filled so a wrong
+  // separation type/date can be corrected directly, instead of forcing a
+  // reactivate-then-re-terminate round trip.
+  document.getElementById('terminate-section').hidden = emp.status !== 'terminated';
+  document.getElementById('separation-date').value = emp.status === 'terminated' ? (emp.separation_date || '') : '';
+  document.getElementById('separation-type').value = emp.status === 'terminated' ? (emp.separation_type || '') : '';
   document.getElementById('onboarding-field').hidden = emp.status === 'terminated';
   document.getElementById('is-onboarding').checked = emp.status === 'onboarding';
   overlay.hidden = false;
