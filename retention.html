@@ -59,6 +59,12 @@
       </div>
 
       <div class="card no-print" style="margin-bottom:16px">
+        <div class="card-h"><h3>Overall turnover — for HR</h3><span>All employees, all separations — broader than the field-only, voluntary-only number above, which is specific to the manager bonus program</span></div>
+        <div class="attn-grid" id="turnover-tiles" style="grid-template-columns:repeat(5,1fr)"></div>
+        <div class="legend" id="turnover-legend"></div>
+      </div>
+
+      <div class="card no-print" style="margin-bottom:16px">
         <div class="card-h"><h3>Year over year</h3><span>Company-wide field retention, last 5 years</span></div>
         <table>
           <thead><tr id="trend-head"></tr></thead>
@@ -221,6 +227,29 @@ function activeFieldAsOfJan1(year) {
   return byBranch;
 }
 
+// Same Jan-1 roster reconstruction as activeFieldAsOfJan1, but every
+// employee counts -- no field/non-field split, since overall turnover
+// is a whole-company HR number, not the bonus program's field-crew one.
+function activeAllAsOfJan1(year) {
+  const cutoff = new Date(year, 0, 1, 12, 0, 0);
+  const stillActive = employees.filter((e) => {
+    if (e.status === 'terminated') return false;
+    const hd = parseDateSafe(e.hire_date);
+    return hd && hd <= cutoff;
+  }).length;
+  const laterTerminated = terminations.filter((t) => t._hireDate && t._hireDate <= cutoff && t._termDate > cutoff).length;
+  return stillActive + laterTerminated;
+}
+function overallTurnoverStats(year) {
+  const roster = activeAllAsOfJan1(year);
+  const termsThisYear = terminations.filter((t) => t._termDate.getFullYear() === year);
+  const sep = termsThisYear.length;
+  const vol = termsThisYear.filter((t) => t.separation_type === 'voluntary').length;
+  const invol = sep - vol;
+  const rate = roster > 0 ? (sep / roster) * 100 : null;
+  return { roster, sep, vol, invol, rate };
+}
+
 function yearStats(year) {
   const roster = activeFieldAsOfJan1(year);
   const termsThisYear = terminations.filter((t) => t._termDate.getFullYear() === year);
@@ -256,6 +285,18 @@ function renderAll() {
     ['Excluded', totalExcluded, null],
     ['Field retention', companyPct === null ? '—' : companyPct.toFixed(1) + '%', band(companyPct)],
   ].map(([l, v, cls]) => `<div class="attn-tile"><div class="v${cls && cls !== 'dim' ? ' ' + (cls === 'ok' ? 'ok' : cls === 'bad' ? 'bad' : '') : ''}" ${cls === 'bad' ? 'style="color:var(--alertTx)"' : (cls === 'ok' ? 'style="color:var(--accentTx)"' : '')}>${v}</div><div class="k">${l}</div></div>`).join('');
+
+  // ---- overall turnover (all employees, all separations) ----
+  const turnover = overallTurnoverStats(year);
+  document.getElementById('turnover-tiles').innerHTML = [
+    ['Starting headcount', turnover.roster],
+    ['Separations', turnover.sep],
+    ['Voluntary', turnover.vol],
+    ['Involuntary', turnover.invol],
+    ['Turnover rate', turnover.rate === null ? '—' : turnover.rate.toFixed(1) + '%'],
+  ].map(([l, v]) => `<div class="attn-tile"><div class="v">${v}</div><div class="k">${l}</div></div>`).join('');
+  document.getElementById('turnover-legend').textContent =
+    `Date range: January 1 – December 31, ${year}. Denominator: total active headcount, all roles and divisions, as of January 1, ${year}. Includes every separation this year, voluntary and involuntary.`;
 
   // ---- year-over-year trend, last 5 years ----
   const years = [];
