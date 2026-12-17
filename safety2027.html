@@ -156,6 +156,7 @@
             <div class="frow" id="package-summary"></div>
             <button class="gh solid" type="button" id="close-case-btn">Close this out</button>
             <button class="gh" type="button" id="print-full-btn">Print full report</button>
+            <button class="gh" type="button" id="delete-test-case-btn" hidden style="color:var(--alertTx);border-color:var(--alertTx)">Delete this test entry</button>
           </div>
         </div>
       </div>
@@ -221,7 +222,7 @@
         <div class="card">
           <div class="card-h"><h3>2027 tailgate log</h3><span id="tg-log-summary">—</span></div>
           <table>
-            <thead><tr><th>Date</th><th>Topic</th><th>Division</th><th>Manager</th><th>Sign-in</th></tr></thead>
+            <thead><tr><th>Date</th><th>Topic</th><th>Division</th><th>Manager</th><th>Sign-in</th><th></th></tr></thead>
             <tbody id="tg-rows"></tbody>
           </table>
         </div>
@@ -356,7 +357,7 @@
         <div class="card">
           <div class="card-h"><h3>2027 audit log</h3><span id="au-log-summary">—</span></div>
           <table>
-            <thead><tr><th>Date</th><th>Branch</th><th>Department</th><th>Manager</th><th>Auditor</th><th>Pass rate</th><th>Result</th><th>Findings</th></tr></thead>
+            <thead><tr><th>Date</th><th>Branch</th><th>Department</th><th>Manager</th><th>Auditor</th><th>Pass rate</th><th>Result</th><th>Findings</th><th></th></tr></thead>
             <tbody id="au-rows"></tbody>
           </table>
         </div>
@@ -622,7 +623,7 @@ import { initShell, showToast } from './app.js';
 import { db } from './firebaseconfig.js';
 import { LOGO_DATA_URL } from './letterhead-assets.js';
 import {
-  collection, doc, getDoc, getDocs, setDoc, addDoc, writeBatch, serverTimestamp,
+  collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, writeBatch, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 function escapeHtml(str) {
@@ -1065,6 +1066,22 @@ document.getElementById('close-case-btn').addEventListener('click', async () => 
   }
 });
 
+document.getElementById('delete-test-case-btn').addEventListener('click', async () => {
+  if (!currentCase || !currentCase.is_test) return;
+  if (!confirm('Delete this test entry? This cannot be undone.')) return;
+  try {
+    await deleteDoc(doc(db, 'safety2027_cases', currentCase.id));
+    showToast('Test entry deleted.');
+    currentCase = null;
+    document.getElementById('case-view').hidden = true;
+    document.getElementById('list-view').hidden = false;
+    loadCases();
+  } catch (err) {
+    console.error(err);
+    showToast('Could not delete — ' + err.message, 'error');
+  }
+});
+
 // ---- render the whole case view ----
 function renderCaseView() {
   const c = currentCase || {};
@@ -1137,6 +1154,7 @@ function renderCaseView() {
   closeBadge.textContent = c.closed_at ? 'Closed' : 'Open';
   closeBadge.className = 'pill ' + (c.closed_at ? 'ok' : 'mid');
   document.getElementById('close-case-btn').textContent = c.closed_at ? 'Reopen' : 'Close this out';
+  document.getElementById('delete-test-case-btn').hidden = !c.is_test;
   const pkgHrs = c.reported ? (((c.closed_at ? new Date(c.closed_at) : new Date()) - new Date(c.reported)) / 36e5) : null;
   document.getElementById('package-summary').innerHTML = [
     ['Status', c.closed_at ? `Closed — ${fmtDT(c.closed_at)}` : 'Open — still tracking'],
@@ -1445,12 +1463,15 @@ async function buildFillablePdf(c) {
   ensureSpace(80);
   const notesField = form.createTextField('vp_notes');
   notesField.enableMultiline();
+  notesField.setFontSize(10);
   notesField.addToPage(page, { x: M, y: y - 70, width: PW - 2 * M, height: 74, borderWidth: 0.6 });
   y -= 86;
   ensureSpace(32);
   const sigField = form.createTextField('vp_signature');
+  sigField.setFontSize(10);
   sigField.addToPage(page, { x: M, y: y - 18, width: 220, height: 20, borderWidth: 0.6 });
   const dateField = form.createTextField('vp_date');
+  dateField.setFontSize(10);
   dateField.addToPage(page, { x: M + 240, y: y - 18, width: 150, height: 20, borderWidth: 0.6 });
   text('SIGNATURE', M, y - 28, { size: 8, font: bold, color: rgb(0.35, 0.35, 0.35) });
   text('DATE', M + 240, y - 28, { size: 8, font: bold, color: rgb(0.35, 0.35, 0.35) });
@@ -1571,9 +1592,23 @@ function renderTailgateLog() {
       <td class="mono dim">${escapeHtml(t.division || 'All')}</td>
       <td class="dim">${escapeHtml(t.manager || '—')}</td>
       <td>${t.sign_in_sheet ? '<span class="pill ok">On file</span>' : '<span class="pill bad">Missing</span>'}</td>
+      <td class="no-print">${t.is_test ? `<button type="button" class="gh" style="color:var(--alertTx);border-color:var(--alertTx)" onclick="window.__deleteTestTailgate('${t.id}')">Delete</button>` : ''}</td>
     </tr>
-  `).join('') : '<tr><td colspan="5" class="dim">No tailgates logged yet.</td></tr>';
+  `).join('') : '<tr><td colspan="6" class="dim">No tailgates logged yet.</td></tr>';
 }
+window.__deleteTestTailgate = async (id) => {
+  const t = tailgates.find((x) => x.id === id);
+  if (!t || !t.is_test) return;
+  if (!confirm('Delete this test tailgate entry? This cannot be undone.')) return;
+  try {
+    await deleteDoc(doc(db, 'safety2027_tailgates', id));
+    showToast('Test entry deleted.');
+    await loadTailgates();
+  } catch (err) {
+    console.error(err);
+    showToast('Could not delete — ' + err.message, 'error');
+  }
+};
 
 function renderTgCompletion() {
   const month = document.getElementById('tg-completion-month').value;
@@ -1863,10 +1898,24 @@ function renderAuditLog() {
         <td class="mono">${rate === null ? '—' : Math.round(rate * 100) + '%'}</td>
         <td>${resultPill}${a.is_test ? ' <span class="pill mid">TEST</span>' : ''}</td>
         <td class="mono">${findingCount}</td>
+        <td class="no-print">${a.is_test ? `<button type="button" class="gh" style="color:var(--alertTx);border-color:var(--alertTx)" onclick="window.__deleteTestAudit('${a.id}')">Delete</button>` : ''}</td>
       </tr>
     `;
-  }).join('') : '<tr><td colspan="8" class="dim">No field audits logged yet.</td></tr>';
+  }).join('') : '<tr><td colspan="9" class="dim">No field audits logged yet.</td></tr>';
 }
+window.__deleteTestAudit = async (id) => {
+  const a = audits.find((x) => x.id === id);
+  if (!a || !a.is_test) return;
+  if (!confirm('Delete this test field audit? This cannot be undone.')) return;
+  try {
+    await deleteDoc(doc(db, 'safety2027_audits', id));
+    showToast('Test entry deleted.');
+    await loadAudits();
+  } catch (err) {
+    console.error(err);
+    showToast('Could not delete — ' + err.message, 'error');
+  }
+};
 
 // The example scale straight from "Safety Bonus Explained in Plain
 // English": 90%+ full points, 80-89% most, 70-79% about half, under
