@@ -64,6 +64,7 @@ export const NAV_SECTIONS = [
       { key: 'docgen', label: 'Document generator', href: 'docgen.html', built: true },
       { key: 'er', label: 'Employee relations', href: 'er.html', built: true, davidOnly: true },
       { key: 'reports', label: 'Reports', href: 'reports.html', built: true },
+      { key: 'retention', label: 'Retention', href: 'retention.html', built: true },
     ],
   },
   {
