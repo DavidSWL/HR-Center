@@ -903,7 +903,7 @@ document.getElementById('vp-pdf-upload').addEventListener('change', async (e) =>
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(file);
     });
-    const data = { vp_uploaded: true, vp_decision: decision, vp_notes: notes, vp_pdf_data_url: dataUrl };
+    const data = { vp_uploaded: true, vp_decision: decision, vp_notes: notes, vp_pdf_data_url: dataUrl, vp_responded_at: new Date().toISOString() };
     await setDoc(doc(db, 'safety2027_cases', currentCase.id), data, { merge: true });
     currentCase = { ...currentCase, ...data };
     renderCaseView();
@@ -924,7 +924,7 @@ document.getElementById('vp-edit-btn').addEventListener('click', () => {
 document.getElementById('vp-close').addEventListener('click', () => { document.getElementById('vp-overlay').hidden = true; });
 document.getElementById('vp-cancel').addEventListener('click', () => { document.getElementById('vp-overlay').hidden = true; });
 document.getElementById('vp-save').addEventListener('click', async () => {
-  const data = { vp_uploaded: true, vp_decision: document.getElementById('vp-decision').value, vp_notes: document.getElementById('vp-notes-in').value.trim() };
+  const data = { vp_uploaded: true, vp_decision: document.getElementById('vp-decision').value, vp_notes: document.getElementById('vp-notes-in').value.trim(), vp_responded_at: new Date().toISOString() };
   try {
     await setDoc(doc(db, 'safety2027_cases', currentCase.id), data, { merge: true });
     currentCase = { ...currentCase, ...data };
@@ -1131,7 +1131,7 @@ function renderCaseView() {
   vpBadge.textContent = c.vp_uploaded ? 'Response on file' : 'Awaiting response';
   vpBadge.className = 'pill ' + (c.vp_uploaded ? 'ok' : 'mid');
   document.getElementById('vp-file-label').textContent = c.vp_uploaded
-    ? `${{ approved: 'Approved', approved_rev: 'Approved with revision', notes: 'Notes only' }[c.vp_decision] || 'On file'}${c.vp_notes ? ' — ' + c.vp_notes.slice(0, 60) : ''}`
+    ? `${{ approved: 'Approved', approved_rev: 'Approved with revision', notes: 'Notes only' }[c.vp_decision] || 'On file'}${c.vp_notes ? ' — ' + c.vp_notes.slice(0, 60) : ''}${c.vp_responded_at ? ' — recorded ' + fmtDT(c.vp_responded_at) : ''}`
     : 'No file uploaded yet';
   document.getElementById('vp-edit-btn').hidden = false;
 
@@ -1369,7 +1369,7 @@ function docSheetHtml() {
   if (c.vp_uploaded) {
     h += `
       <div class="form-section">Part 3 — VP of Operations response</div>
-      <div class="form-grid c2"><div class="form-cell"><b>Decision</b>${{ approved: 'Approved', approved_rev: 'Approved with revision', notes: 'Notes only' }[c.vp_decision] || '—'}</div></div>
+      <div class="form-grid c2"><div class="form-cell"><b>Decision</b>${{ approved: 'Approved', approved_rev: 'Approved with revision', notes: 'Notes only' }[c.vp_decision] || '—'}</div><div class="form-cell"><b>Recorded</b>${c.vp_responded_at ? fmtDT(c.vp_responded_at) : '—'}</div></div>
       <div class="form-section">Her notes</div>
       <div class="form-box">${escapeHtml(c.vp_notes || '—')}</div>
     `;
