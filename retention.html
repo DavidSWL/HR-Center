@@ -310,10 +310,32 @@ function renderAll() {
       ? `Your ${turnover.rate.toFixed(1)}% is below that range.`
       : `Your ${turnover.rate.toFixed(1)}% is ${(turnover.rate - BLS_ANNUALIZED_LOW).toFixed(1)} points above the low end of that range.`;
   }
+  // Plain-language read of the number — not a scored/banded metric like
+  // field retention above (there's no verified industry target to band
+  // against), just a judgment call stated as one, with the reasoning
+  // alongside it so it can be checked rather than taken on faith.
+  let verdict = '', verdictCls = '';
+  if (turnover.rate !== null) {
+    if (turnover.rate <= 25) {
+      verdict = 'Reads as a strong number — well below both the general U.S. average and what\u2019s typical for field-labor industries like landscaping.';
+      verdictCls = 'ok';
+    } else if (turnover.rate <= BLS_ANNUALIZED_LOW) {
+      verdict = 'Reads as a good number — below the general U.S. average, and landscaping typically runs well above that average, so this is comfortably on the good side for the industry too.';
+      verdictCls = 'ok';
+    } else if (turnover.rate <= 50) {
+      verdict = 'Close to or within the general U.S. average range. Likely still reasonable for a field-labor industry that typically runs higher than that average, but worth keeping an eye on.';
+      verdictCls = 'mid';
+    } else {
+      verdict = 'Above the general U.S. average. Worth a closer look — even accounting for landscaping\u2019s typically higher turnover, a rate this high deserves attention.';
+      verdictCls = 'bad';
+    }
+  }
+  const verdictColor = verdictCls === 'ok' ? 'var(--accentTx)' : verdictCls === 'bad' ? 'var(--alertTx)' : '#9A7C1E';
   document.getElementById('turnover-benchmark').innerHTML =
     `<b>For comparison</b><br>
      U.S. all-industry benchmark (BLS JOLTS, 2025 annual average): a 3.3% <i>monthly</i> total-separations rate across all industries (quits + layoffs/discharges + other) — roughly ${BLS_ANNUALIZED_LOW}–${BLS_ANNUALIZED_HIGH}% a year if annualized. ${escapeHtml(compareNote)}<br>
-     <span class="dim">A landscaping/groundskeeping-specific benchmark isn't published by a government source. Trade and staffing-vendor sources describe seasonal field-crew turnover as well above the all-industry average, sometimes citing 50–70% for seasonal crews — treat that range as directional, not verified, since it doesn't trace back to a primary source the way the BLS figure does.</span>`;
+     <span class="dim">A landscaping/groundskeeping-specific benchmark isn't published by a government source. Trade and staffing-vendor sources describe seasonal field-crew turnover as well above the all-industry average, sometimes citing 50–70% for seasonal crews — treat that range as directional, not verified, since it doesn't trace back to a primary source the way the BLS figure does.</span>
+     ${verdict ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><b style="color:${verdictColor}">Is this good or bad?</b> ${escapeHtml(verdict)}<div class="dim" style="font-size:11px;margin-top:4px">This verdict is a judgment call, not a scored metric — the industry comparison it leans on isn't independently verified.</div></div>` : ''}`;
 
   // ---- year-over-year trend, last 5 years ----
   const years = [];
