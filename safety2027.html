@@ -639,6 +639,10 @@ import { initShell, showToast } from './app.js';
 import { db } from './firebaseconfig.js';
 import { LOGO_DATA_URL } from './letterhead-assets.js';
 import {
+  ICON_TOTAL_INCIDENTS, ICON_TOTAL_COST, ICON_INJURY, ICON_COMPANY_PROPERTY,
+  ICON_CLIENT_PROPERTY, ICON_VEHICLE_ACCIDENT, ICON_NEAR_MISS, ICON_PROPERTY_DAMAGE,
+} from './icon-assets.js';
+import {
   collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, writeBatch, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
@@ -2554,10 +2558,23 @@ function typeCountsLabel(types) {
   types.forEach((t) => { counts[t] = (counts[t] || 0) + 1; });
   return Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${n} ${t}`).join(', ');
 }
+const KPI_ICONS = {
+  'Total incidents': ICON_TOTAL_INCIDENTS,
+  'Total cost (on file)': ICON_TOTAL_COST,
+  'Injury': ICON_INJURY,
+  'Company property damage': ICON_COMPANY_PROPERTY,
+  'Client property damage': ICON_CLIENT_PROPERTY,
+  'Vehicle accident': ICON_VEHICLE_ACCIDENT,
+  'Near miss': ICON_NEAR_MISS,
+  'Property damage': ICON_PROPERTY_DAMAGE,
+};
 function setKpiTiles(elId, tiles) {
   const el = document.getElementById(elId);
   el.style.gridTemplateColumns = `repeat(${tiles.length}, 1fr)`;
-  el.innerHTML = tiles.map(([label, value, cls]) => `<div class="attn-tile"><div class="v${cls ? ' ' + cls : ''}" ${cls === 'bad' ? 'style="color:var(--alertTx)"' : (cls === 'ok' ? 'style="color:var(--accentTx)"' : '')}>${escapeHtml(String(value))}</div><div class="k">${escapeHtml(label)}</div></div>`).join('');
+  el.innerHTML = tiles.map(([label, value, cls]) => {
+    const icon = KPI_ICONS[label];
+    return `<div class="attn-tile">${icon ? `<img src="${icon}" alt="" style="width:22px;height:22px;margin-bottom:4px">` : ''}<div class="v${cls ? ' ' + cls : ''}" ${cls === 'bad' ? 'style="color:var(--alertTx)"' : (cls === 'ok' ? 'style="color:var(--accentTx)"' : '')}>${escapeHtml(String(value))}</div><div class="k">${escapeHtml(label)}</div></div>`;
+  }).join('');
 }
 
 function toggleCollapse(wrapId, btnId) {
