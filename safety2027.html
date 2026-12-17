@@ -684,6 +684,17 @@ let managerDivisionByName = {}; // each manager's own division, for auto-filling
 let cases = [];
 let currentCase = null; // { id, ...data } or null when creating fresh
 
+// The tab title is also the filename the browser's own Print > Save as PDF
+// suggests — there's no <a download> for a window.print() flow, so this is
+// the only way to put a useful name on that saved file. Restored once the
+// print dialog closes, whichever button opened it.
+const ORIGINAL_DOCUMENT_TITLE = document.title;
+window.addEventListener('afterprint', () => { document.title = ORIGINAL_DOCUMENT_TITLE; });
+function setFullReportPrintTitle(c) {
+  const base = `${caseFilenameBase(c)} - Full Report`;
+  document.title = c.closed_at ? `${base} - Closed` : base;
+}
+
 async function loadManagers() {
   const empSnap = await getDocs(collection(db, 'employees'));
   employees = empSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.status !== 'terminated');
@@ -730,6 +741,13 @@ function renderHazardRows() {
   `).join('') : '<tr><td colspan="5" class="dim">No hazard reports logged yet.</td></tr>';
 }
 function employeeDivision(c) { return managerDivisionByName[c.manager] || '—'; }
+function filenameSafe(s) { return (s || 'Unknown').replace(/[\\/:*?"<>|]/g, '-'); }
+// Shared base for every file saved off a case — employee, type, date,
+// branch, same order and format everywhere so a folder of these sorts
+// and reads consistently.
+function caseFilenameBase(c) {
+  return `${filenameSafe(c.emp_name)} - ${filenameSafe(c.type)} - ${filenameSafe(c.occurred ? c.occurred.slice(0, 10) : '')} - ${filenameSafe(employeeDivision(c))}`;
+}
 function caseStage(c) {
   if (c.closed_at) return 'Closed';
   if (isHazardType(c.type)) return c.hazard_fixed_date ? 'Fixed' : 'Report';
@@ -767,6 +785,7 @@ document.getElementById('back-to-list-btn').addEventListener('click', () => {
   currentCase = null;
   document.getElementById('case-view').hidden = true;
   document.getElementById('list-view').hidden = false;
+  document.title = ORIGINAL_DOCUMENT_TITLE;
   loadCases();
 });
 
@@ -1461,12 +1480,14 @@ document.getElementById('view-doc-btn').addEventListener('click', () => {
   const sheet = document.getElementById('doc-sheet');
   sheet.innerHTML = docSheetHtml();
   sheet.hidden = false;
+  setFullReportPrintTitle(currentCase || {});
   sheet.scrollIntoView({ behavior: 'smooth' });
 });
 document.getElementById('print-full-btn').addEventListener('click', () => {
   const sheet = document.getElementById('doc-sheet');
   sheet.innerHTML = docSheetHtml();
   sheet.hidden = false;
+  setFullReportPrintTitle(currentCase || {});
   window.print();
 });
 
@@ -1555,10 +1576,9 @@ document.getElementById('download-vp-pdf-btn').addEventListener('click', async (
     const bytes = await buildFillablePdf(c);
     const blob = new Blob([bytes], { type: 'application/pdf' });
     const url = URL.createObjectURL(blob);
-    const safe = (s) => (s || 'Unknown').replace(/[\\/:*?"<>|]/g, '-');
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${safe(c.emp_name)} - ${safe(c.type)} - ${safe(c.occurred ? c.occurred.slice(0, 10) : '')} - ${safe(employeeDivision(c))}.pdf`;
+    a.download = `${caseFilenameBase(c)}.pdf`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     showToast('PDF downloaded — send it to the VP of Operations.');
