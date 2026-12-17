@@ -5323,25 +5323,25 @@ async function buildIncidentReviewPdf(f, empName) {
   text('Comments / suggestions', M, y, { size: 9.5, font: bold }); y -= 13;
   const vpCommentsField = form.createTextField('vp_comments');
   vpCommentsField.enableMultiline();
-  vpCommentsField.setFontSize(10);
   vpCommentsField.addToPage(page, { x: M, y: y - 60, width: PW - 2 * M, height: 60, borderWidth: 0.6 });
+  vpCommentsField.setFontSize(10);
   y -= 72;
 
   ensureSpace(50);
   const halfW = (PW - 2 * M - 20) / 2;
   text('Retraining deadline', M, y, { size: 9.5, font: bold });
   const vpDeadlineField = form.createTextField('vp_retraining_deadline');
-  vpDeadlineField.setFontSize(10);
   vpDeadlineField.addToPage(page, { x: M, y: y - 20, width: halfW, height: 16, borderWidth: 0.6 });
+  vpDeadlineField.setFontSize(10);
   text('VP name', M + halfW + 20, y, { size: 9.5, font: bold });
   const vpNameField = form.createTextField('vp_name');
-  vpNameField.setFontSize(10);
   vpNameField.addToPage(page, { x: M + halfW + 20, y: y - 20, width: halfW, height: 16, borderWidth: 0.6 });
+  vpNameField.setFontSize(10);
   y -= 36;
   text('Date', M, y, { size: 9.5, font: bold });
   const vpDateField = form.createTextField('vp_response_date');
-  vpDateField.setFontSize(10);
   vpDateField.addToPage(page, { x: M, y: y - 20, width: halfW, height: 16, borderWidth: 0.6 });
+  vpDateField.setFontSize(10);
 
   return pdf.save();
 }

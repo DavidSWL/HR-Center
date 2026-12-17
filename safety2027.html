@@ -1251,10 +1251,12 @@ function renderRefusalModal() {
     const key = cb.dataset.key;
     if (c.refusal_checks && c.refusal_checks[key]) cb.checked = true;
   });
-  setUpSignaturePad('ref-sig-pad', 'ref-sig-clear');
-  setUpSignaturePad('ref-sup-sig-pad', 'ref-sup-sig-clear');
-  setUpSignaturePad('ref-witness-sig-pad', 'ref-witness-sig-clear');
-  statements.forEach((s, i) => setUpSignaturePad(`ref-initial-${i}-pad`, `ref-initial-${i}-clear`));
+  requestAnimationFrame(() => {
+    setUpSignaturePad('ref-sig-pad', 'ref-sig-clear');
+    setUpSignaturePad('ref-sup-sig-pad', 'ref-sup-sig-clear');
+    setUpSignaturePad('ref-witness-sig-pad', 'ref-witness-sig-clear');
+    statements.forEach((s, i) => setUpSignaturePad(`ref-initial-${i}-pad`, `ref-initial-${i}-clear`));
+  });
 
   document.getElementById('refusal-cancel').addEventListener('click', () => { document.getElementById('refusal-overlay').hidden = true; });
   document.getElementById('refusal-save').addEventListener('click', async () => {
@@ -1463,16 +1465,16 @@ async function buildFillablePdf(c) {
   ensureSpace(80);
   const notesField = form.createTextField('vp_notes');
   notesField.enableMultiline();
-  notesField.setFontSize(10);
   notesField.addToPage(page, { x: M, y: y - 70, width: PW - 2 * M, height: 74, borderWidth: 0.6 });
+  notesField.setFontSize(10);
   y -= 86;
   ensureSpace(32);
   const sigField = form.createTextField('vp_signature');
-  sigField.setFontSize(10);
   sigField.addToPage(page, { x: M, y: y - 18, width: 220, height: 20, borderWidth: 0.6 });
+  sigField.setFontSize(10);
   const dateField = form.createTextField('vp_date');
-  dateField.setFontSize(10);
   dateField.addToPage(page, { x: M + 240, y: y - 18, width: 150, height: 20, borderWidth: 0.6 });
+  dateField.setFontSize(10);
   text('SIGNATURE', M, y - 28, { size: 8, font: bold, color: rgb(0.35, 0.35, 0.35) });
   text('DATE', M + 240, y - 28, { size: 8, font: bold, color: rgb(0.35, 0.35, 0.35) });
 
