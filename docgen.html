@@ -4062,7 +4062,7 @@ let linkedIncidentId = null;
 let pendingInterviewDocId = null;
 let pendingRetrainingDocId = null;
 let pendingReviewDocId = null;
-let pendingVpPdfDataUrl = null; // her uploaded PDF, read in readVpPdfUpload(), saved by saveVpResponse()
+let pendingVpPdfDataUrl = null; // the VP's uploaded PDF, read in readVpPdfUpload(), saved by saveVpResponse()
 
 const ROOT_CAUSE_TAGS = [
   { key: 'training_gap', en: 'Training gap', es: 'Falta de capacitación' },
@@ -5127,9 +5127,9 @@ async function saveIncidentInterview(f) {
 // what happened vs. the right way to do the task, FK'd to an incident.
 // Everything HR and the manager fill in is typed into the app and baked
 // into the PDF as plain text; only the VP's section is a real fillable
-// PDF field, since she has no login here -- she fills it in a PDF
-// viewer and sends it back, and whoever has it types her response into
-// the form below, which is what actually creates the retraining task.
+// PDF field, since the VP has no login here -- they fill it in a PDF
+// viewer and send it back, and whoever has it types the VP's response
+// into the form below, which is what actually creates the retraining task.
 function renderIncidentReview() {
   document.getElementById('gen-body').innerHTML = `
     <div class="card no-print" style="margin-bottom:16px">
@@ -5157,19 +5157,19 @@ function renderIncidentReview() {
       </div>
     </div>
     <div class="card no-print" id="rv-vp-card" hidden style="margin-bottom:16px">
-      <div class="card-h"><h3>VP's response</h3><span>Once she sends the filled-in PDF back</span></div>
+      <div class="card-h"><h3>VP's response</h3><span>Once the VP sends the filled-in PDF back</span></div>
       <div class="card-body">
         <div class="field">
-          <label class="f-lab">Upload her filled-out PDF</label>
+          <label class="f-lab">Upload the VP's filled-out PDF</label>
           <input class="f-in" id="rv-vp-pdf-upload" type="file" accept="application/pdf">
-          <span class="dim" id="rv-vp-pdf-status" style="font-size:11px;display:block;margin-top:4px">Pulls her comments, name, and deadline from the PDF's own fields into the boxes below — check them over before saving.</span>
+          <span class="dim" id="rv-vp-pdf-status" style="font-size:11px;display:block;margin-top:4px">Pulls the VP's comments, name, and deadline from the PDF's own fields into the boxes below — check them over before saving.</span>
         </div>
         <div class="frow">
           <div class="field"><label class="f-lab">VP name</label><input class="f-in" id="rv-vp-name"></div>
-          <div class="field"><label class="f-lab">Date she responded</label><input class="f-in" id="rv-vp-response-date" type="date"></div>
+          <div class="field"><label class="f-lab">Date VP responded</label><input class="f-in" id="rv-vp-response-date" type="date"></div>
         </div>
-        <div class="field"><label class="f-lab">Her comments / suggestions</label><textarea class="f-in" id="rv-vp-comments" rows="3" style="resize:vertical"></textarea></div>
-        <div class="field"><label class="f-lab">Retraining deadline she set</label><input class="f-in" id="rv-vp-deadline" type="date"></div>
+        <div class="field"><label class="f-lab">VP's comments / suggestions</label><textarea class="f-in" id="rv-vp-comments" rows="3" style="resize:vertical"></textarea></div>
+        <div class="field"><label class="f-lab">Retraining deadline VP set</label><input class="f-in" id="rv-vp-deadline" type="date"></div>
         <button class="gh solid" id="rv-save-vp-btn" type="button">Save VP response</button>
       </div>
     </div>
@@ -5201,10 +5201,10 @@ function renderIncidentReview() {
   document.getElementById('rv-save-vp-btn').addEventListener('click', () => saveVpResponse());
 }
 
-// Free-text date fields in the PDF (she just typed into a box, not a
-// real date picker) won't always match the yyyy-mm-dd a date input
-// needs -- parse what we can, leave the field for her to fix by hand
-// otherwise rather than silently rejecting it.
+// Free-text date fields in the PDF (the VP just typed into a box, not
+// a real date picker) won't always match the yyyy-mm-dd a date input
+// needs -- parse what we can, leave the field for the VP to fix by
+// hand otherwise rather than silently rejecting it.
 function parseLooseDate(str) {
   if (!str) return '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(str.trim())) return str.trim();
@@ -5213,7 +5213,7 @@ function parseLooseDate(str) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-// Pulls her typed answers straight out of the PDF's own fillable fields
+// Pulls the VP's typed answers straight out of the PDF's own fillable fields
 // (named to match in buildIncidentReviewPdf) and the file itself gets
 // kept as the record -- same size backstop as every other uploaded
 // scan/sheet in this app (see vpPdfOk in firestore.rules).
@@ -5249,7 +5249,7 @@ async function readVpPdfUpload(file) {
     showToast('Read the VP\'s PDF. Review what came in below before saving.');
   } catch (err) {
     console.error(err);
-    showToast('Could not read that PDF — enter her response by hand below.', 'error');
+    showToast("Could not read that PDF — enter the VP's response by hand below.", 'error');
     document.getElementById('rv-vp-pdf-upload').value = '';
   }
 }
@@ -5274,7 +5274,7 @@ function readIncidentReviewForm() {
 
 // Drawn, static content for everything HR/the manager typed in; the VP's
 // section is the one part built with real AcroForm fields (pdf-lib),
-// since she fills this one in outside the app.
+// since the VP fills this one in outside the app.
 async function buildIncidentReviewPdf(f, empName) {
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const pdf = await PDFDocument.create();
@@ -5419,7 +5419,7 @@ async function generateIncidentReviewPdf() {
       entered_by: profile.uid, entered_at: serverTimestamp(),
     });
     document.getElementById('rv-vp-card').hidden = false;
-    document.getElementById('rv-generated-note').textContent = "PDF downloaded and saved. Send it to the VP — once she sends it back, enter her response below.";
+    document.getElementById('rv-generated-note').textContent = "PDF downloaded and saved. Send it to the VP — once they send it back, enter their response below.";
     showToast('Review saved. PDF ready to send to the VP.');
   } catch (err) {
     console.error(err);
@@ -5487,8 +5487,8 @@ async function loadIncidentReview(id) {
   document.getElementById('rv-vp-comments').value = d.vp_comments || '';
   document.getElementById('rv-vp-deadline').value = d.vp_retraining_deadline || '';
   document.getElementById('rv-vp-pdf-status').innerHTML = d.vp_pdf_data_url
-    ? `Her filled-out PDF is on file (<a href="${d.vp_pdf_data_url}" target="_blank" rel="noopener">view</a>) — uploading a new one replaces it.`
-    : "Pulls her comments, name, and deadline from the PDF's own fields into the boxes below — check them over before saving.";
+    ? `The VP's filled-out PDF is on file (<a href="${d.vp_pdf_data_url}" target="_blank" rel="noopener">view</a>) — uploading a new one replaces it.`
+    : "Pulls the VP's comments, name, and deadline from the PDF's own fields into the boxes below — check them over before saving.";
   document.getElementById('rv-generated-note').textContent = d.status === 'vp_responded'
     ? "VP response already on file — editing and saving below will update it."
     : "PDF previously generated. Re-generate if you need another copy, or enter the VP's response below.";
