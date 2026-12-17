@@ -205,8 +205,8 @@
             </div>
             <div class="field">
               <label class="f-lab">Topic</label>
-              <input class="f-in" id="tg-topic">
-              <span class="dim" style="font-size:11px">Fills in from the 2027 schedule once date and division are set — still yours to edit.</span>
+              <select class="f-in" id="tg-topic"><option value="">Select a date first…</option></select>
+              <span class="dim" style="font-size:11px">Options come from the 2027 schedule for the month and division above — week 1 and week 3 each have their own assigned topic.</span>
             </div>
             <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin:12px 0 8px">
               <input type="checkbox" id="tg-signin"> Sign-in sheet on file
@@ -1630,6 +1630,7 @@ let tailgates = [];
 
 document.getElementById('tg-date').value = new Date().toISOString().slice(0, 10);
 document.getElementById('tg-completion-month').value = new Date().toISOString().slice(0, 7);
+updateAutoTopic();
 
 function weekOfMonth(dateStr) {
   const day = Number(dateStr.slice(8, 10));
@@ -1650,15 +1651,33 @@ function weekCellHtml(loggedDate, month, wk) {
 function updateAutoTopic() {
   const dateVal = document.getElementById('tg-date').value;
   const warning = document.getElementById('tg-window-warning');
-  if (!dateVal) { warning.hidden = true; return; }
+  const topicSel = document.getElementById('tg-topic');
+  const prevVal = topicSel.value;
+  if (!dateVal) {
+    warning.hidden = true;
+    topicSel.innerHTML = '<option value="">Select a date first…</option>';
+    return;
+  }
   const wk = weekOfMonth(dateVal);
   warning.hidden = wk !== null;
-  if (!wk) return;
   const month = Number(dateVal.slice(5, 7));
   const division = document.getElementById('tg-division').value;
   const sched = TAILGATE_SCHEDULE[month];
-  const topic = wk === 1 ? sched.week1 : (sched.week3[division] || '');
-  if (topic) document.getElementById('tg-topic').value = topic;
+  // This month's two assigned topics — week 1's is the same for every
+  // division, week 3's depends on which division is selected above.
+  const options = [];
+  if (sched) {
+    options.push(['Week 1 — ' + sched.week1, sched.week1]);
+    if (sched.week3[division]) options.push(['Week 3 — ' + sched.week3[division], sched.week3[division]]);
+  }
+  topicSel.innerHTML = '<option value="">Select a topic…</option>' +
+    options.map(([label, val]) => `<option value="${escapeHtml(val)}">${escapeHtml(label)}</option>`).join('');
+  const autoPick = wk === 1 ? sched?.week1 : (wk === 3 ? sched?.week3[division] : null);
+  if (autoPick && options.some(([, v]) => v === autoPick)) {
+    topicSel.value = autoPick;
+  } else if (options.some(([, v]) => v === prevVal)) {
+    topicSel.value = prevVal; // keep a manually-picked topic if it's still valid after a date/division change
+  }
 }
 document.getElementById('tg-date').addEventListener('change', updateAutoTopic);
 document.getElementById('tg-division').addEventListener('change', updateAutoTopic);
@@ -1797,10 +1816,10 @@ document.getElementById('tg-save-btn').addEventListener('click', async () => {
       module: 'safety2027', item: `Safety 2027 tailgate logged — ${topic}`,
       entered_by: profile.uid, entered_at: serverTimestamp(),
     });
-    document.getElementById('tg-topic').value = '';
     document.getElementById('tg-signin').checked = false;
     document.getElementById('tg-test').checked = false;
     document.getElementById('tg-window-warning').hidden = true;
+    updateAutoTopic();
     showToast('Tailgate logged.');
     await loadTailgates();
   } catch (err) {
