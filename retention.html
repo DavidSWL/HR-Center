@@ -62,6 +62,7 @@
         <div class="card-h"><h3>Overall turnover — for HR</h3><span>All employees, all separations — broader than the field-only, voluntary-only number above, which is specific to the manager bonus program</span></div>
         <div class="attn-grid" id="turnover-tiles" style="grid-template-columns:repeat(5,1fr)"></div>
         <div class="legend" id="turnover-legend"></div>
+        <div class="card-body" id="turnover-benchmark" style="font-size:12.5px;border-top:1px solid var(--line)"></div>
       </div>
 
       <div class="card no-print" style="margin-bottom:16px">
@@ -297,6 +298,22 @@ function renderAll() {
   ].map(([l, v]) => `<div class="attn-tile"><div class="v">${v}</div><div class="k">${l}</div></div>`).join('');
   document.getElementById('turnover-legend').textContent =
     `Date range: January 1 – December 31, ${year}. Denominator: total active headcount, all roles and divisions, as of January 1, ${year}. Includes every separation this year, voluntary and involuntary.`;
+
+  // External comparison point — the only reliably sourced figure found is
+  // the BLS JOLTS all-industry number; a landscaping-specific benchmark
+  // isn't government-published, so that part stays a hedged, sourced
+  // estimate rather than a number presented as fact.
+  const BLS_ANNUALIZED_LOW = 35, BLS_ANNUALIZED_HIGH = 40; // rough annualized range from BLS's 3.3% monthly rate
+  let compareNote = '';
+  if (turnover.rate !== null) {
+    compareNote = turnover.rate <= BLS_ANNUALIZED_LOW
+      ? `Your ${turnover.rate.toFixed(1)}% is below that range.`
+      : `Your ${turnover.rate.toFixed(1)}% is ${(turnover.rate - BLS_ANNUALIZED_LOW).toFixed(1)} points above the low end of that range.`;
+  }
+  document.getElementById('turnover-benchmark').innerHTML =
+    `<b>For comparison</b><br>
+     U.S. all-industry benchmark (BLS JOLTS, 2025 annual average): a 3.3% <i>monthly</i> total-separations rate across all industries (quits + layoffs/discharges + other) — roughly ${BLS_ANNUALIZED_LOW}–${BLS_ANNUALIZED_HIGH}% a year if annualized. ${escapeHtml(compareNote)}<br>
+     <span class="dim">A landscaping/groundskeeping-specific benchmark isn't published by a government source. Trade and staffing-vendor sources describe seasonal field-crew turnover as well above the all-industry average, sometimes citing 50–70% for seasonal crews — treat that range as directional, not verified, since it doesn't trace back to a primary source the way the BLS figure does.</span>`;
 
   // ---- year-over-year trend, last 5 years ----
   const years = [];
