@@ -184,6 +184,7 @@ function parseDateSafe(v) {
 let employees = [];
 let terminations = [];
 let flagged = [];
+let earliestTermYear = null; // the earliest year we have ANY termination record for -- a year before this has no data on file, not genuinely perfect retention
 
 async function loadData() {
   const empSnap = await getDocs(collection(db, 'employees'));
@@ -199,6 +200,7 @@ async function loadData() {
     if (!td || (t.hire_date && !hd)) { flagged.push(t); return; }
     terminations.push({ ...t, _termDate: td, _hireDate: hd });
   });
+  earliestTermYear = terminations.length ? Math.min(...terminations.map((t) => t._termDate.getFullYear())) : null;
 
   populateYearSelect();
   renderAll();
@@ -276,6 +278,15 @@ function yearStats(year) {
 
 function retentionPct(roster, counted) { return roster > 0 ? ((roster - counted) / roster) * 100 : null; }
 function band(pct) { if (pct === null) return 'dim'; return pct >= 90 ? 'ok' : pct >= 80 ? 'mid' : 'bad'; }
+// A year before our earliest termination record has no separations on
+// file at all -- that reads as a false 100%, not genuinely perfect
+// retention, so it's reported as no data instead.
+function hasDataForYear(year) { return earliestTermYear !== null && year >= earliestTermYear; }
+function pctLabel(pct, year) {
+  if (!hasDataForYear(year)) return 'N/A';
+  return pct === null ? '—' : pct.toFixed(1) + '%';
+}
+function pctBand(pct, year) { return hasDataForYear(year) ? band(pct) : 'dim'; }
 
 function renderAll() {
   const year = Number(document.getElementById('ret-year').value);
@@ -291,7 +302,7 @@ function renderAll() {
     ['Separations', totalSep, null],
     ['Counts against', totalCounted, null],
     ['Excluded', totalExcluded, null],
-    ['Field retention', companyPct === null ? '—' : companyPct.toFixed(1) + '%', band(companyPct)],
+    ['Field retention', pctLabel(companyPct, year), pctBand(companyPct, year)],
   ].map(([l, v, cls]) => `<div class="attn-tile"><div class="v${cls && cls !== 'dim' ? ' ' + (cls === 'ok' ? 'ok' : cls === 'bad' ? 'bad' : '') : ''}" ${cls === 'bad' ? 'style="color:var(--alertTx)"' : (cls === 'ok' ? 'style="color:var(--accentTx)"' : '')}>${v}</div><div class="k">${l}</div></div>`).join('');
 
   // ---- overall turnover (all employees, all separations) ----
@@ -353,8 +364,8 @@ function renderAll() {
     const ros = BRANCH_ORDER.reduce((sum, b) => sum + s.roster[b], 0);
     const cnt = BRANCH_ORDER.reduce((sum, b) => sum + s.byBranch[b].counted, 0);
     const pct = retentionPct(ros, cnt);
-    const cls = band(pct);
-    return `<td class="mono" style="text-align:right"><span class="pill ${cls === 'dim' ? '' : cls}">${pct === null ? '—' : pct.toFixed(1) + '%'}</span></td>`;
+    const cls = pctBand(pct, y);
+    return `<td class="mono" style="text-align:right"><span class="pill ${cls === 'dim' ? '' : cls}">${pctLabel(pct, y)}</span></td>`;
   }).join('');
 
   // ---- by branch ----
@@ -363,12 +374,12 @@ function renderAll() {
     const ros = stats.roster[b];
     const d = stats.byBranch[b];
     const pct = retentionPct(ros, d.counted);
-    const cls = band(pct);
+    const cls = pctBand(pct, year);
     const small = ros > 0 && ros < 10;
     let avgNote = '';
-    if (small) {
+    if (small && hasDataForYear(year)) {
       const priorRos = priorStats.roster[b], priorD = priorStats.byBranch[b];
-      const priorPct = retentionPct(priorRos, priorD.counted);
+      const priorPct = hasDataForYear(year - 1) ? retentionPct(priorRos, priorD.counted) : null;
       const avgPct = (pct !== null && priorPct !== null) ? (pct + priorPct) / 2 : pct;
       avgNote = `<div class="dim" style="font-size:10.5px;margin-top:3px">Fewer than 10 field crew — averaged with ${year - 1}: <b>${avgPct === null ? '—' : avgPct.toFixed(1) + '%'}</b></div>`;
     }
@@ -380,7 +391,7 @@ function renderAll() {
       <td class="mono" style="text-align:right">${d.vol}</td>
       <td class="mono" style="text-align:right">${d.invol}</td>
       <td class="mono" style="text-align:right">${d.counted}</td>
-      <td><span class="pill ${cls === 'dim' ? '' : cls}">${pct === null ? '—' : pct.toFixed(1) + '%'}</span>${avgNote}</td>
+      <td><span class="pill ${cls === 'dim' ? '' : cls}">${pctLabel(pct, year)}</span>${avgNote}</td>
     </tr>`;
   }).join('');
 
@@ -426,20 +437,21 @@ function reportRows(year) {
   const totalCounted = BRANCH_ORDER.reduce((s, b) => s + stats.byBranch[b].counted, 0);
   const totalSep = BRANCH_ORDER.reduce((s, b) => s + stats.byBranch[b].sep, 0);
   const companyPct = retentionPct(totalRoster, totalCounted);
+  const companyPctLabel = pctLabel(companyPct, year);
   const priorStats = yearStats(year - 1);
   const branchRows = BRANCH_ORDER.map((b) => {
     const ros = stats.roster[b];
     const d = stats.byBranch[b];
     const pct = retentionPct(ros, d.counted);
     let note = '';
-    if (ros > 0 && ros < 10) {
-      const priorPct = retentionPct(priorStats.roster[b], priorStats.byBranch[b].counted);
+    if (ros > 0 && ros < 10 && hasDataForYear(year)) {
+      const priorPct = hasDataForYear(year - 1) ? retentionPct(priorStats.roster[b], priorStats.byBranch[b].counted) : null;
       const avgPct = (pct !== null && priorPct !== null) ? (pct + priorPct) / 2 : pct;
       note = `Fewer than 10 field crew — averaged with ${year - 1}: ${avgPct === null ? '—' : avgPct.toFixed(1) + '%'}`;
     }
-    return { branch: b, label: BRANCH_INFO[b].label, roster: ros, sep: d.sep, vol: d.vol, invol: d.invol, counted: d.counted, pct, note };
+    return { branch: b, label: BRANCH_INFO[b].label, roster: ros, sep: d.sep, vol: d.vol, invol: d.invol, counted: d.counted, pct, pctLabel: pctLabel(pct, year), note };
   });
-  return { year, totalRoster, totalSep, totalCounted, totalExcluded: totalSep - totalCounted, companyPct, branchRows, nonFieldCount: stats.nonFieldCount };
+  return { year, totalRoster, totalSep, totalCounted, totalExcluded: totalSep - totalCounted, companyPct, companyPctLabel, branchRows, nonFieldCount: stats.nonFieldCount };
 }
 
 function retentionDocHtml(year) {
@@ -455,7 +467,7 @@ function retentionDocHtml(year) {
         <div class="form-cell"><b>Separations</b>${r.totalSep}</div>
         <div class="form-cell"><b>Counts against</b>${r.totalCounted}</div>
         <div class="form-cell"><b>Excluded</b>${r.totalExcluded}</div>
-        <div class="form-cell"><b>Field retention</b>${r.companyPct === null ? '—' : r.companyPct.toFixed(1) + '%'}</div>
+        <div class="form-cell"><b>Field retention</b>${r.companyPctLabel}</div>
         <div class="form-cell"><b>Non-field separations</b>${r.nonFieldCount} (not scored)</div>
       </div>
       <div class="form-section">By branch</div>
@@ -464,7 +476,7 @@ function retentionDocHtml(year) {
           <div class="form-cell">
             <b>${escapeHtml(b.label)} (${b.branch})</b>
             Starting roster ${b.roster} · Separations ${b.sep} (${b.vol} voluntary / ${b.invol} involuntary) · Counts against ${b.counted}<br>
-            Retention: ${b.pct === null ? '—' : b.pct.toFixed(1) + '%'}${b.note ? ' — ' + escapeHtml(b.note) : ''}
+            Retention: ${b.pctLabel}${b.note ? ' — ' + escapeHtml(b.note) : ''}
           </div>
         `).join('')}
       </div>
@@ -517,7 +529,7 @@ async function buildRetentionPdf(year) {
   y -= 8;
 
   sectionHeader('COMPANY-WIDE');
-  [['Starting field roster', r.totalRoster], ['Separations', r.totalSep], ['Counts against', r.totalCounted], ['Excluded', r.totalExcluded], ['Field retention', r.companyPct === null ? '—' : r.companyPct.toFixed(1) + '%'], ['Non-field separations (not scored)', r.nonFieldCount]].forEach(([label, val]) => {
+  [['Starting field roster', r.totalRoster], ['Separations', r.totalSep], ['Counts against', r.totalCounted], ['Excluded', r.totalExcluded], ['Field retention', r.companyPctLabel], ['Non-field separations (not scored)', r.nonFieldCount]].forEach(([label, val]) => {
     ensureSpace(16);
     text(label, M, y, { size: 9.5, font: reg });
     text(String(val), PW - M - 80, y, { size: 9.5, font: bold });
@@ -529,7 +541,7 @@ async function buildRetentionPdf(year) {
   r.branchRows.forEach((b) => {
     ensureSpace(46);
     text(`${b.label} (${b.branch})`, M, y, { size: 10, font: bold });
-    text(b.pct === null ? '—' : b.pct.toFixed(1) + '%', PW - M - 50, y, { size: 10, font: bold });
+    text(b.pctLabel, PW - M - 50, y, { size: 10, font: bold });
     y -= 14;
     y = wrap(`Starting roster ${b.roster} · Separations ${b.sep} (${b.vol} voluntary / ${b.invol} involuntary) · Counts against ${b.counted}`, M, y, PW - 2 * M, 9, reg);
     if (b.note) { y = wrap(b.note, M, y, PW - 2 * M, 8.5, reg); }
