@@ -166,7 +166,14 @@ function isFieldTermination(t) { return divisionToBranch(t.division) !== null &&
 // terminations, layoffs, protected leave, and transfers never do --
 // transfers never even reach here, since a transfer keeps the employee
 // active under a new division rather than creating a termination record.
-function countsAgainst(t) { return t.separation_type === 'voluntary' && isFieldTermination(t) && !t.is_test; }
+// retention_exempt is a reason-required flag set on the termination record
+// itself (Document generator -> All terminations) for a circumstance that
+// shouldn't reflect on a branch's numbers at all — an arrest, something
+// outside the normal voluntary/involuntary split. It only exempts a
+// termination from counting against a branch here; it still shows up in
+// the company-wide Overall turnover numbers above, which are deliberately
+// "every separation, no exclusions."
+function countsAgainst(t) { return t.separation_type === 'voluntary' && isFieldTermination(t) && !t.is_test && !t.retention_exempt; }
 
 function parseDateSafe(v) {
   if (!v) return null;
@@ -399,7 +406,7 @@ function renderAll() {
         <td class="dim">${escapeHtml(t.job_title || '—')}</td>
         <td>${t.separation_type === 'involuntary' ? '<span class="pill bad">Involuntary</span>' : '<span class="pill ok">Voluntary</span>'}</td>
         <td class="dim">${escapeHtml(t.reason || '—')}</td>
-        <td>${countsAgainst(t) ? '<span class="pill mid">Yes</span>' : '<span class="dim">No</span>'}</td>
+        <td>${countsAgainst(t) ? '<span class="pill mid">Yes</span>' : (t.retention_exempt ? `<span class="dim">No — excluded: ${escapeHtml(t.retention_exempt_reason || '—')}</span>` : '<span class="dim">No</span>')}</td>
       </tr>`;
     }).join('') : '<tr><td colspan="8" class="dim">No separations recorded for this year.</td></tr>';
 }
