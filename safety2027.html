@@ -683,7 +683,19 @@ const TREATMENT_LABEL = { treated: 'Treated on site', clinic: 'Sent to clinic / 
 
 let employees = [];
 let managerList = []; // names, matching the fieldaudits.html pattern
+let fieldManagerList = []; // managerList, narrowed to managers whose own division is an actual field branch -- these are the ones tailgate/audit completion is tracked against; everyone in managerList stays selectable everywhere a manager is picked
 let managerDivisionByName = {}; // each manager's own division, for auto-filling the crew's division
+// Same division->branch mapping Retention uses -- a manager only owes
+// tailgate/audit completion if they actually run a field branch.
+function divisionToBranch(division) {
+  const d = division || '';
+  if (d.startsWith('Maintenance OC')) return 'OC';
+  if (d.startsWith('Maintenance LA')) return 'LA';
+  if (d.startsWith('Maintenance IE')) return 'IE';
+  if (d.startsWith('Enhancement')) return 'Enhancements';
+  if (d.startsWith('Tree')) return 'Trees';
+  return null;
+}
 let cases = [];
 let currentCase = null; // { id, ...data } or null when creating fresh
 
@@ -705,6 +717,7 @@ async function loadManagers() {
   const managerIds = new Set(mgrSnap.exists() ? (mgrSnap.data().employee_ids || []) : []);
   const managers = employees.filter((e) => managerIds.has(e.id));
   managerList = managers.map((e) => `${e.first_name} ${e.last_name}`).sort();
+  fieldManagerList = managers.filter((e) => divisionToBranch(e.division) !== null).map((e) => `${e.first_name} ${e.last_name}`).sort();
   managerDivisionByName = {};
   managers.forEach((e) => { managerDivisionByName[`${e.first_name} ${e.last_name}`] = e.division || ''; });
   const opts = managerList.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
@@ -1735,7 +1748,7 @@ function renderTgCompletion() {
     if (wk === 3 && !week3ByManager[t.manager]) week3ByManager[t.manager] = t.date;
   });
 
-  tbody.innerHTML = managerList.length ? managerList.map((name) => {
+  tbody.innerHTML = fieldManagerList.length ? fieldManagerList.map((name) => {
     const w1 = week1ByManager[name], w3 = week3ByManager[name];
     const w1Overdue = !w1 && new Date() > weekWindowEnd(month, 1);
     const w3Overdue = !w3 && new Date() > weekWindowEnd(month, 3);
@@ -1751,7 +1764,7 @@ function renderTgCompletion() {
         <td>${status}</td>
       </tr>
     `;
-  }).join('') : '<tr><td colspan="4" class="dim">No managers marked yet — add them in Settings → Managers.</td></tr>';
+  }).join('') : '<tr><td colspan="4" class="dim">No field branch managers marked yet — add them in Settings → Managers.</td></tr>';
 }
 
 const MONTH_LABELS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
@@ -1782,7 +1795,7 @@ function renderTgYearGrid() {
   document.getElementById('tg-year-head').innerHTML = '<th>Manager</th>' +
     MONTH_LABELS.map((l, i) => `<th style="text-align:center" title="${year}-${String(i + 1).padStart(2, '0')}">${l}</th>`).join('') +
     '<th style="text-align:right">Months complete</th>';
-  document.getElementById('tg-year-rows').innerHTML = managerList.length ? managerList.map((name) => {
+  document.getElementById('tg-year-rows').innerHTML = fieldManagerList.length ? fieldManagerList.map((name) => {
     const cells = MONTH_LABELS.map((_, i) => {
       const monthStr = `${year}-${String(i + 1).padStart(2, '0')}`;
       return monthIsComplete(name, monthStr)
@@ -1791,7 +1804,7 @@ function renderTgYearGrid() {
     }).join('');
     const complete = MONTH_LABELS.filter((_, i) => monthIsComplete(name, `${year}-${String(i + 1).padStart(2, '0')}`)).length;
     return `<tr><td>${escapeHtml(name)}</td>${cells}<td class="mono" style="text-align:right">${complete}/12</td></tr>`;
-  }).join('') : '<tr><td colspan="14" class="dim">No managers marked yet — add them in Settings → Managers.</td></tr>';
+  }).join('') : '<tr><td colspan="14" class="dim">No field branch managers marked yet — add them in Settings → Managers.</td></tr>';
 }
 
 document.getElementById('tg-completion-month').addEventListener('change', renderTgCompletion);
@@ -2043,7 +2056,7 @@ function auExamplePoints(rate) {
 function renderAuditScoreTable() {
   const year = '2027';
   const inYear = audits.filter((a) => a.date && a.date.startsWith(year));
-  document.getElementById('au-score-rows').innerHTML = managerList.length ? managerList.map((name) => {
+  document.getElementById('au-score-rows').innerHTML = fieldManagerList.length ? fieldManagerList.map((name) => {
     const mine = inYear.filter((a) => a.manager === name);
     let y = 0, n = 0;
     mine.forEach((a) => { Object.values(a.items || {}).forEach((v) => { if (v === 'y') y++; if (v === 'n') n++; }); });
@@ -2058,7 +2071,7 @@ function renderAuditScoreTable() {
         <td class="mono" style="text-align:right">${pts === null ? '—' : pts}</td>
       </tr>
     `;
-  }).join('') : '<tr><td colspan="5" class="dim">No managers marked yet — add them in Settings → Managers.</td></tr>';
+  }).join('') : '<tr><td colspan="5" class="dim">No field branch managers marked yet — add them in Settings → Managers.</td></tr>';
 }
 
 document.getElementById('audit-form').addEventListener('submit', async (e) => {

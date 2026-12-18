@@ -1034,6 +1034,7 @@ function renderTermination() {
             <th class="sortable" data-key="location">Location<span class="sort-arrow"></span></th>
             <th class="sortable" data-key="reason">Reason<span class="sort-arrow"></span></th>
             <th class="sortable" data-key="type">Type<span class="sort-arrow"></span></th>
+            <th>Counts against retention</th>
             <th>Rehire</th>
             <th>Notes / exit interview</th>
             <th>Offboarding docs</th>
@@ -1185,6 +1186,12 @@ function renderTermRows() {
         </select>
       </td>
       <td onclick="event.stopPropagation()">
+        <select class="inp retention-select-row" data-id="${r.id}" style="height:32px;font-size:12.5px">
+          <option value="yes" ${!r.retention_exempt ? 'selected' : ''}>Yes</option>
+          <option value="no" ${r.retention_exempt ? 'selected' : ''}>No${r.retention_exempt && r.retention_exempt_reason ? ' — ' + escapeHtml(r.retention_exempt_reason) : ''}</option>
+        </select>
+      </td>
+      <td onclick="event.stopPropagation()">
         <select class="inp rehire-select-row" data-id="${r.id}" style="height:32px;font-size:12.5px">
           <option value="yes" ${(r.rehire_eligible || 'maybe') === 'yes' ? 'selected' : ''}>Yes</option>
           <option value="maybe" ${(r.rehire_eligible || 'maybe') === 'maybe' ? 'selected' : ''}>Maybe</option>
@@ -1197,7 +1204,7 @@ function renderTermRows() {
         <button class="gh term-changenotice-btn" data-id="${r.id}" type="button" style="font-size:11px;padding:3px 7px">CA Notice</button>
       </td>
     </tr>
-  `).join('') : '<tr><td colspan="9" class="dim">No terminations logged yet.</td></tr>';
+  `).join('') : '<tr><td colspan="10" class="dim">No terminations logged yet.</td></tr>';
   document.querySelectorAll('#term-rows tr').forEach((tr) => {
     tr.addEventListener('click', (e) => {
       if (e.target.closest('.term-notes-cell')) return; // handled separately below
@@ -1268,6 +1275,43 @@ function renderTermRows() {
         console.error(err);
         showToast('Could not save — ' + err.message, 'error');
         renderTermRows();
+      }
+    });
+  });
+  // Some terminations shouldn't reflect on a branch's retention/turnover
+  // numbers at all — an arrest, something outside the normal voluntary/
+  // involuntary split. Requires a reason; backing out of giving one
+  // reverts the dropdown rather than saving a silent exclusion.
+  document.querySelectorAll('.retention-select-row').forEach((sel) => {
+    sel.addEventListener('change', async () => {
+      const rec = terminations.find((r) => r.id === sel.dataset.id);
+      if (!rec) return;
+      if (sel.value === 'no') {
+        const reason = prompt('Why doesn\u2019t this count toward retention/turnover? (e.g. "Arrested", "Incarcerated")', rec.retention_exempt_reason || '');
+        if (!reason || !reason.trim()) { renderTermRows(); return; }
+        try {
+          await updateDoc(doc(db, 'terminations', rec.id), { retention_exempt: true, retention_exempt_reason: reason.trim(), entered_by: profile.uid });
+          rec.retention_exempt = true;
+          rec.retention_exempt_reason = reason.trim();
+          renderTermRows();
+          showToast('Excluded from retention/turnover.');
+        } catch (err) {
+          console.error(err);
+          showToast('Could not save — ' + err.message, 'error');
+          renderTermRows();
+        }
+      } else {
+        try {
+          await updateDoc(doc(db, 'terminations', rec.id), { retention_exempt: false, retention_exempt_reason: null, entered_by: profile.uid });
+          rec.retention_exempt = false;
+          rec.retention_exempt_reason = null;
+          renderTermRows();
+          showToast('Counts toward retention/turnover again.');
+        } catch (err) {
+          console.error(err);
+          showToast('Could not save — ' + err.message, 'error');
+          renderTermRows();
+        }
       }
     });
   });

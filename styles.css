@@ -270,11 +270,14 @@ th.sortable .sort-arrow{display:inline-block;width:8px;color:var(--accent)}
 .modal-close{background:none;border:0;color:var(--faint);font-size:18px;cursor:pointer}
 .modal-body{padding:18px}
 .modal-body .f-lab{color:var(--faint)}
-.modal-body .f-in{background-color:var(--bg);border-color:var(--edge);color:var(--text)}
-.modal-body .f-in:focus{border-color:var(--accent);background-color:var(--hover)}
-.card-body .f-in{background-color:var(--bg);border-color:var(--edge);color:var(--text)}
-.card-body .f-in:focus{border-color:var(--accent);background-color:var(--hover)}
-.card-body .f-in::placeholder{color:var(--faint)}
+/* Any .f-in inside the app workspace gets theme-aware colors — not just
+   one inside .card-body/.modal-body specifically. An .f-in dropped
+   straight into a table cell (no .card-body wrapper) used to fall back
+   to the login page's always-dark style: white text that disappeared
+   against a light-theme page. */
+.main .f-in{background-color:var(--bg);border-color:var(--edge);color:var(--text)}
+.main .f-in:focus{border-color:var(--accent);background-color:var(--hover)}
+.main .f-in::placeholder{color:var(--faint)}
 
 /* explicit sizing + a visible arrow so <select> can't render oddly on
    any browser regardless of how many options it holds */
