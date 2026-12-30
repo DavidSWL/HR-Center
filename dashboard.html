@@ -51,7 +51,7 @@
 .roster-rail .cta{margin-top:auto;align-self:flex-start}
 
 .right-col{display:flex;flex-direction:column;gap:20px}
-.attn-grid{display:grid;grid-template-columns:repeat(4,1fr)}
+.attn-grid{display:grid;grid-template-columns:repeat(3,1fr)}
 .attn-tile{padding:16px 18px;border-right:1px solid var(--line);color:inherit;text-decoration:none;display:block}
 .attn-tile:last-child{border-right:0}
 .attn-tile:hover{background:var(--hover)}
@@ -162,11 +162,6 @@
                 <div class="k">Cost pending</div>
                 <div class="s">Incidents awaiting a cost figure</div>
               </a>
-              <a class="attn-tile" href="compliance.html">
-                <div class="v" id="attn-policy" style="color:#9A7C1E">—</div>
-                <div class="k">Policy acks outstanding</div>
-                <div class="s">Not yet signed on the current version</div>
-              </a>
               <a class="attn-tile" href="reviews.html">
                 <div class="v" id="attn-reviews">—</div>
                 <div class="k">This week's reviews</div>
@@ -228,13 +223,12 @@ if (profile) {
   const daysBetween = (a, b) => Math.round((a - b) / (1000 * 60 * 60 * 24));
 
   try {
-    const [empSnap, taskSnap, reviewSnap, incidentSnap, activitySnap, policyDocSnap, usersSnap] = await Promise.all([
+    const [empSnap, taskSnap, reviewSnap, incidentSnap, activitySnap, usersSnap] = await Promise.all([
       getDocs(collection(db, 'employees')),
       getDocs(collection(db, 'tasks')),
       getDocs(collectionGroup(db, 'reviews')),
       getDocs(collection(db, 'incidents')),
       getDocs(query(collection(db, 'activity'), orderBy('entered_at', 'desc'), limit(4))),
-      getDocs(collection(db, 'policy_documents')),
       getDocs(collection(db, 'users')),
     ]);
 
@@ -332,30 +326,6 @@ if (profile) {
         </div>
       `;
     }).join('') : '<div class="activity-row"><div class="item dim" style="font-weight:400">Nothing logged yet.</div></div>';
-
-    // ---- needs attention: policy acknowledgments outstanding ----
-    // N+1 read across active employees' acknowledgment subcollections --
-    // same aggregate-in-the-browser approach Compliance itself already
-    // uses (110 employees is small enough per CLAUDE.md), just reused
-    // here for one summary count rather than the full matrix.
-    try {
-      const policyDocs = policyDocSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.active !== false);
-      let outstandingEmpCount = 0;
-      await Promise.all(activeEmployees.map(async (emp) => {
-        const ackSnap = await getDocs(collection(db, 'employees', emp.id, 'acknowledgments'));
-        const ackByDoc = {};
-        ackSnap.forEach((a) => { ackByDoc[a.id] = a.data(); });
-        const hasOutstanding = policyDocs.some((pd) => {
-          const status = ackByDoc[pd.id]?.status || 'missing';
-          return status === 'missing' || status === 'superseded';
-        });
-        if (hasOutstanding) outstandingEmpCount++;
-      }));
-      document.getElementById('attn-policy').textContent = outstandingEmpCount;
-    } catch (err) {
-      console.error(err);
-      document.getElementById('attn-policy').textContent = '—';
-    }
   } catch (err) {
     console.error(err);
   }

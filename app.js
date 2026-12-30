@@ -26,12 +26,11 @@ export const NAV_SECTIONS = [
       { key: 'attendance', label: 'Attendance', href: 'attendance.html', built: true },
       { key: 'discipline', label: 'Disciplinary actions', href: 'discipline.html', built: true, davidOnly: true },
       { key: 'roster', label: 'Employee roster', href: 'employees.html', built: true },
-      { key: 'harassment_training', label: 'Harassment training', href: 'harassmenttraining.html', built: true },
       { key: 'reviews', label: 'New hires & reviews', href: 'reviews.html', built: true },
-      { key: 'notes', label: 'Notes & files', href: 'notes.html', built: true },
-      { key: 'orgchart', label: 'Org chart', href: 'orgchart.html', built: true },
-      { key: 'comp', label: 'Policy compliance', href: 'compliance.html', built: true },
       { key: 'terminations', label: 'Terminations', href: 'docgen.html?open=termination', built: true },
+      // Harassment training, Notes & files, Org chart, and Policy compliance
+      // pulled from nav per request — each page and its data are untouched,
+      // just unlinked.
     ],
   },
   {
@@ -53,9 +52,10 @@ export const NAV_SECTIONS = [
       { key: 'foremantraining', label: 'Foreman training', href: 'foremantraining.html', built: true },
       { key: 'ipads', label: 'iPad tracking', href: 'ipads.html', built: true },
       { key: 'tasks', label: 'Tasks', href: 'tasks.html', built: true },
-      { key: 'training', label: 'Team training', href: 'training.html', built: true },
       { key: 'tolls', label: 'Toll tracker', href: 'tolls.html', built: true },
       { key: 'vehicles', label: 'Vehicles', href: 'vehicles.html', built: true },
+      // Team training pulled from nav per request — the page and its data
+      // are untouched, just unlinked.
     ],
   },
   {
